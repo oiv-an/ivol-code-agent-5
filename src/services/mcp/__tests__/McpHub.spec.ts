@@ -2877,7 +2877,12 @@ describe("McpHub", () => {
 		})
 
 		it("keeps automatic recovery silent", async () => {
-			Object.assign(hub, { reconnectTimers: new Map(), reconnectAttempts: new Map(), isDisposed: false })
+			Object.assign(hub, {
+				reconnectTimers: new Map(),
+				reconnectAttempts: new Map(),
+				autoReconnectingKeys: new Set(),
+				isDisposed: false,
+			})
 			const restart = vi.spyOn(hub, "restartConnection")
 			;(hub as any).scheduleReconnect("browseros-neo", "global")
 			await vi.advanceTimersByTimeAsync(1000)
@@ -2897,6 +2902,28 @@ describe("McpHub", () => {
 			expect(vscode.window.showInformationMessage).toHaveBeenCalledWith(
 				t("mcp:info.server_connected", { serverName: "browseros-neo" }),
 			)
+		})
+
+		it("stops automatic reconnects to an unreachable server after the attempt limit", async () => {
+			Object.assign(hub, {
+				reconnectTimers: new Map(),
+				reconnectAttempts: new Map(),
+				autoReconnectingKeys: new Set(),
+				isDisposed: false,
+			})
+			// The real deleteConnection cancels pending reconnects during every restart.
+			vi.mocked((hub as any).deleteConnection).mockImplementation(async (name: string, source: any) => {
+				;(hub as any).cancelReconnect(name, source)
+			})
+			vi.mocked((hub as any).connectToServer).mockImplementation(async () => {
+				connection.server.status = "disconnected"
+				throw new Error("fetch failed")
+			})
+			const restart = vi.spyOn(hub, "restartConnection")
+			;(hub as any).scheduleReconnect("browseros-neo", "global")
+			await vi.advanceTimersByTimeAsync(10 * 60_000)
+			expect(restart).toHaveBeenCalledTimes(5)
+			expect((hub as any).reconnectTimers.size).toBe(0)
 		})
 
 		it("does not announce success for a disconnected placeholder", async () => {

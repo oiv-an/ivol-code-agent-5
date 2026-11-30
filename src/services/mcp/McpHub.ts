@@ -410,6 +410,7 @@ export class McpHub {
 	// kilocode_change start - Auto-reconnect on disconnect
 	private reconnectAttempts: Map<string, number> = new Map()
 	private reconnectTimers: Map<string, NodeJS.Timeout> = new Map()
+	private autoReconnectingKeys: Set<string> = new Set() // kilocode_change
 	private static readonly MAX_RECONNECT_ATTEMPTS = 5
 	private static readonly INITIAL_RECONNECT_DELAY_MS = 1000
 	private static readonly MAX_RECONNECT_DELAY_MS = 30000
@@ -749,7 +750,7 @@ export class McpHub {
 			console.log(
 				`Max reconnect attempts (${McpHub.MAX_RECONNECT_ATTEMPTS}) reached for "${serverName}", giving up`,
 			)
-			this.reconnectAttempts.delete(key)
+			// kilocode_change: keep the counter so late transport errors cannot restart the loop; a successful or manual connect resets it.
 			return
 		}
 
@@ -785,7 +786,14 @@ export class McpHub {
 
 			try {
 				console.log(`Auto-reconnecting to "${serverName}" (attempt ${attempts + 1})`)
-				await this.restartConnection(serverName, source, { silent: true }) // kilocode_change: background recovery must not show manual-restart notifications
+				// kilocode_change start: the restart deletes the old connection; keep the attempt count so the limit applies.
+				this.autoReconnectingKeys.add(key)
+				try {
+					await this.restartConnection(serverName, source, { silent: true }) // kilocode_change: background recovery must not show manual-restart notifications
+				} finally {
+					this.autoReconnectingKeys.delete(key)
+				}
+				// kilocode_change end
 
 				// Check if reconnection was successful
 				const updatedConnection = this.findConnection(serverName, source)
@@ -818,7 +826,8 @@ export class McpHub {
 			clearTimeout(timer)
 			this.reconnectTimers.delete(key)
 		}
-		this.reconnectAttempts.delete(key)
+		// kilocode_change: an automatic restart must not reset its own attempt counter.
+		if (!this.autoReconnectingKeys.has(key)) this.reconnectAttempts.delete(key)
 	}
 
 	/**
@@ -2196,10 +2205,16 @@ export class McpHub {
 				await this.deleteConnection(serverName, connection.server.source)
 				// Parse the config to validate it
 				const parsedConfig = JSON.parse(config)
+				// kilocode_change start: report an unreachable server as a connection failure, not invalid configuration.
+				let validatedConfig: z.infer<typeof ServerConfigSchema>
 				try {
-					// Validate the config
-					const validatedConfig = this.validateServerConfig(parsedConfig, serverName)
-
+					validatedConfig = this.validateServerConfig(parsedConfig, serverName)
+				} catch (validationError) {
+					this.showErrorMessage(`Invalid configuration for MCP server "${serverName}"`, validationError)
+					return
+				}
+				// kilocode_change end
+				try {
 					// Try to connect again using validated config
 					await this.connectToServer(serverName, validatedConfig, connection.server.source || "global")
 					// kilocode_change start: OAuth-required placeholders are not successful connections.
@@ -2210,8 +2225,8 @@ export class McpHub {
 						vscode.window.showInformationMessage(t("mcp:info.server_connected", { serverName }))
 					}
 					// kilocode_change end
-				} catch (validationError) {
-					this.showErrorMessage(`Invalid configuration for MCP server "${serverName}"`, validationError)
+				} catch (connectError) {
+					this.showErrorMessage(`Failed to connect to MCP server "${serverName}"`, connectError) // kilocode_change
 				}
 			} catch (error) {
 				this.showErrorMessage(`Failed to restart ${serverName} MCP server connection`, error)

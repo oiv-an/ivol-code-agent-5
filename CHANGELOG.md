@@ -1,5 +1,9 @@
 # IVOL Code Agent 5
 
+## 5.17.152
+
+- BrowserOS: when the browser is not running, the plugin now stops after a few reconnect attempts instead of retrying in every window nonstop, and reports it as a connection failure rather than invalid configuration.
+
 ## 5.17.151
 
 - Auto-approve: new per-project "Allow any command" button; every terminal command in this project runs without asking (denied commands are still blocked), without turning on YOLO.
