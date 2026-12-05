@@ -13,7 +13,7 @@ The full list of changes is in the [README on GitHub](https://github.com/oiv-an/
 - **Models:** a fast cached model selector, reasoning level beside it (including max and Ultra), MAX / MED / MIN presets, and a separate model and reasoning choice per conversation and project.
 - **Agent Manager:** sub-agents with provider model and reasoning selection, model switching within existing sessions, explicit continuation after errors, and one persistent project session list with local history recovery after restart.
 - **Web search:** optional native web search that the model triggers on its own, with sources, plus a separate search window from the globe button.
-- **Long conversations:** incremental updates, a bounded live message window with history loading on scroll, a compact task history index and fast saves.
+- **Long conversations:** incremental updates, a bounded live message window with history loading on scroll, a compact task history index and fast saves. Custom context-window settings apply to active and reopened chats without resetting the selected model or reasoning level.
 - **Current Task memory:** `CURRENT_TASK.md` keeps the goal, checklist and next step. Work continues after successful context compression; failures require explicit retry without discarding a verified memory update. Frozen messages stay in context.
 - **Chat:** tool and command activity shown in chat, an always-available Stop button, conversation search, file attachments from anywhere on disk, a message queue that never loses input with a "Send now" button, per-task scheduled reminders, automatic shrinking of screenshots and attached images, image generation and editing through your provider, and a YOLO timer.
 - **Built-in chat switch:** disable the editor's own AI chat in all VS Code windows with one checkbox in IVOL settings.
@@ -35,7 +35,7 @@ Read the [IVOL Code Agent 5 Privacy Policy](https://github.com/oiv-an/ivol-code-
 
 ## Versioning
 
-Version `5.17.153` is based on upstream `5.16.2` plus the IVOL improvements and stability fixes.
+Version `5.17.154` is based on upstream `5.16.2` plus the IVOL improvements and stability fixes.
 
 ## License and attribution
 
