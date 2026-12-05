@@ -91,6 +91,52 @@ describe("ContextProxy", () => {
 		expect(restored.reasoningEffort).toBeUndefined()
 		expect(restored.openAiApiKey).toBe("current-key")
 	})
+	it.each(["openai", "openai-responses"] as const)(
+		"uses the saved %s context window instead of a stale task snapshot",
+		(apiProvider) => {
+			const profile: ProviderSettings = {
+				apiProvider,
+				openAiModelId: "default-model",
+				openAiApiKey: "current-key",
+				reasoningEffort: "high",
+				openAiCustomModelInfo: { contextWindow: 400_000, supportsPromptCache: true },
+			}
+			const selection = pickModelSelection({
+				apiProvider,
+				openAiModelId: "task-model",
+				reasoningEffort: "low",
+				activeModelPreset: "min",
+				openAiCustomModelInfo: {
+					contextWindow: 256_000,
+					maxTokens: 32_000,
+					supportsPromptCache: true,
+					reasoningEffort: "low",
+				},
+			})
+			const restored = applyModelSelection(profile, selection)
+			expect(restored).toMatchObject({
+				openAiModelId: "task-model",
+				openAiApiKey: "current-key",
+				reasoningEffort: "low",
+				activeModelPreset: "min",
+				openAiCustomModelInfo: {
+					contextWindow: 400_000,
+					maxTokens: 32_000,
+					reasoningEffort: "low",
+				},
+			})
+			expect(selection.openAiCustomModelInfo?.contextWindow).toBe(256_000)
+			expect(profile.openAiModelId).toBe("default-model")
+			expect(profile.reasoningEffort).toBe("high")
+			expect(
+				applyModelSelection(profile, pickModelSelection({ apiProvider })).openAiCustomModelInfo?.contextWindow,
+			).toBe(400_000)
+			const profileWithoutInfo: ProviderSettings = { ...profile, openAiCustomModelInfo: undefined }
+			expect(applyModelSelection(profileWithoutInfo, selection).openAiCustomModelInfo?.contextWindow).toBe(
+				256_000,
+			)
+		},
+	)
 	it("applies the Agent Manager model and reasoning choice to a copy of the profile", () => {
 		const profile: ProviderSettings = {
 			apiProvider: "openai",

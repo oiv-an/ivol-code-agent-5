@@ -656,6 +656,78 @@ describe("ClineProvider", () => {
 		expect(manager.saveConfig).not.toHaveBeenCalled()
 		expect(manager.activateProfile).not.toHaveBeenCalled()
 	})
+	test.each(["default-model", "task-model"])(
+		"applies a saved context window to the active task and restored history on %s",
+		async (modelId) => {
+			const apiProvider = "openai" as const
+			const defaults = {
+				name: "current-config",
+				id: "profile-id",
+				apiProvider,
+				openAiModelId: "default-model",
+				openAiCustomModelInfo: { contextWindow: 256_000, supportsPromptCache: true },
+			}
+			const manager = {
+				ensurePersonalActiveProfile: vi.fn().mockResolvedValue(defaults),
+				getProfile: vi.fn().mockResolvedValue(defaults),
+				listConfig: vi.fn().mockResolvedValue([defaults]),
+				saveConfig: vi.fn().mockResolvedValue(defaults.id),
+				setModeConfig: vi.fn(),
+			}
+			;(provider as any).providerSettingsManager = manager
+			vi.spyOn(provider, "postStateToWebview").mockResolvedValue(undefined)
+			vi.spyOn(provider, "addClineToStack").mockResolvedValue(undefined)
+			await provider.contextProxy.initialize()
+			const selection = {
+				apiProvider,
+				openAiModelId: modelId,
+				reasoningEffort: "low" as const,
+				openAiCustomModelInfo: { ...defaults.openAiCustomModelInfo, reasoningEffort: "low" as const },
+			}
+			const item = {
+				id: "context-task",
+				number: 1,
+				ts: 1,
+				task: "Context setting",
+				tokensIn: 0,
+				tokensOut: 0,
+				totalCost: 0,
+				apiConfigName: defaults.name,
+				modelSelection: selection,
+			}
+			await provider.updateTaskHistory(item)
+			const active = {
+				taskId: item.id,
+				taskApiConfigName: defaults.name,
+				taskModelSelection: selection,
+				apiConfiguration: selection,
+				setTaskApiConfigName: vi.fn(),
+				updateApiConfiguration: vi.fn(),
+			}
+			;(provider as any).clineStack = [active]
+			const savedProfile = {
+				...defaults,
+				openAiCustomModelInfo: { ...defaults.openAiCustomModelInfo, contextWindow: 400_000 },
+			}
+			manager.getProfile.mockResolvedValue(savedProfile)
+			manager.ensurePersonalActiveProfile.mockResolvedValue(savedProfile)
+			await provider.upsertProviderProfile(defaults.name, savedProfile, true)
+			const expected = {
+				openAiModelId: modelId,
+				reasoningEffort: "low",
+				openAiCustomModelInfo: { contextWindow: 400_000, reasoningEffort: "low", supportsPromptCache: true },
+			}
+			expect(manager.saveConfig).toHaveBeenCalledWith(defaults.name, savedProfile)
+			expect(active.updateApiConfiguration).toHaveBeenCalledWith(expect.objectContaining(expected))
+			expect(provider.contextProxy.getProviderSettings()).toMatchObject(expected)
+			const saved = (mockContext.globalState.get("taskHistory") as any[])[0]
+			;(provider as any).clineStack = []
+			await provider.createTaskWithHistoryItem(saved, { startTask: false })
+			expect(vi.mocked(Task).mock.calls.at(-1)?.[0].apiConfiguration).toMatchObject(expected)
+			expect(provider.contextProxy.getProviderSettings()).toMatchObject(expected)
+			expect(selection.openAiCustomModelInfo.contextWindow).toBe(256_000)
+		},
+	)
 	test.each([false, true])(
 		"preserves the home-screen model draft without inheriting an active task (%s)",
 		async (hasActiveTask) => {

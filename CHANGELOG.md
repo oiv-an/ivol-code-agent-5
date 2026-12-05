@@ -1,5 +1,9 @@
 # IVOL Code Agent 5
 
+## 5.17.154
+
+- Custom context-window settings now apply to active and reopened chats instead of reverting to an older value saved with the task's model selection.
+
 ## 5.17.153
 
 - Project task storage: prevent sidebar loading failures (`ivol-code-agent-5.SidebarProvider`) when `.ivol/task-history.json` is reset to `[]` or unreadable.

@@ -21,7 +21,19 @@ export function applyModelSelection<T extends ProviderSettings>(settings: T, sel
 	if (parsed.apiProvider && parsed.apiProvider !== settings.apiProvider) return settings
 	const result = { ...settings }
 	for (const key of taskModelSelectionKeys) delete result[key]
-	return { ...result, ...structuredClone(parsed) }
+	const restored = { ...result, ...structuredClone(parsed) }
+	// The editable context window belongs to the profile, not the footer's model choice.
+	// Old task snapshots must not undo a Settings save, including when reopening a task.
+	if (
+		(settings.apiProvider === "openai" || settings.apiProvider === "openai-responses") &&
+		settings.openAiCustomModelInfo?.contextWindow !== undefined
+	) {
+		restored.openAiCustomModelInfo = {
+			...(restored.openAiCustomModelInfo ?? openAiModelInfoSaneDefaults),
+			contextWindow: settings.openAiCustomModelInfo.contextWindow,
+		}
+	}
+	return restored
 }
 
 function getPresetModelIdKey(provider: ProviderSettings["apiProvider"]): ModelIdKey | undefined {
