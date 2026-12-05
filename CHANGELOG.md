@@ -1,5 +1,9 @@
 # IVOL Code Agent 5
 
+## 5.17.153
+
+- Project task storage: prevent sidebar loading failures (`ivol-code-agent-5.SidebarProvider`) when `.ivol/task-history.json` is reset to `[]` or unreadable.
+
 ## 5.17.152
 
 - BrowserOS: when the browser is not running, the plugin now stops after a few reconnect attempts instead of retrying in every window nonstop, and reports it as a connection failure rather than invalid configuration.

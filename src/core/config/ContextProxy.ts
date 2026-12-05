@@ -267,10 +267,28 @@ export class ContextProxy {
 		}
 		// kilocode_change end
 		// kilocode_change start: project indexes travel with the workspace, not the IDE profile.
-		if (key === "taskHistory" && hasProjectTaskStorage()) {
-			const history = mergeProjectTaskHistory(this.originalContext.globalState.get<HistoryItem[]>(key) ?? [])
-			this.taskHistorySnapshot = structuredClone(history)
-			return history as GlobalState[K]
+		if (key === "taskHistory") {
+			let hasLocal = false
+			try {
+				hasLocal = hasProjectTaskStorage()
+			} catch (error) {
+				logger.error(
+					`[ContextProxy] Failed to read project task storage config: ${error instanceof Error ? error.message : String(error)}`,
+				)
+			}
+			if (hasLocal) {
+				try {
+					const history = mergeProjectTaskHistory(
+						this.originalContext.globalState.get<HistoryItem[]>(key) ?? [],
+					)
+					this.taskHistorySnapshot = structuredClone(history)
+					return history as GlobalState[K]
+				} catch (error) {
+					logger.error(
+						`[ContextProxy] Failed to read project task history: ${error instanceof Error ? error.message : String(error)}`,
+					)
+				}
+			}
 		}
 		// kilocode_change end
 		// kilocode_change start: the project's own choice wins; the shared value is only the first-open default

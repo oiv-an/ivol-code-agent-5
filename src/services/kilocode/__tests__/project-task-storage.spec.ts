@@ -478,6 +478,23 @@ describe("portable project task storage", () => {
 		await fs.writeFile(path.join(workspace, ".ivol/task-history.json"), "broken")
 		expect(() => mergeProjectTaskHistory([])).toThrow()
 	})
+	it("treats an empty JSON array in task-history.json as an empty index and keeps Sidebar state readable on corrupted files", async () => {
+		await enable()
+		await fs.writeFile(path.join(workspace, ".ivol/task-history.json"), "[]\n")
+		expect(mergeProjectTaskHistory([])).toEqual([])
+		const entry = item()
+		await save(entry)
+		const raw = JSON.parse(await fs.readFile(path.join(workspace, ".ivol/task-history.json"), "utf8"))
+		expect(raw).toMatchObject({ version: 1, deletedIds: [] })
+		expect(raw.items).toHaveLength(1)
+
+		const unrelated = { ...item(), workspace: "/other" }
+		await fs.writeFile(path.join(workspace, ".ivol/task-history.json"), "broken")
+		const proxy = new ContextProxy({
+			globalState: { get: () => [unrelated], update: vi.fn() },
+		} as unknown as ExtensionContext)
+		expect(proxy.getGlobalState("taskHistory")).toEqual([unrelated])
+	})
 	it("refuses tracked history and untrusted workspaces", async () => {
 		environment.isTrusted = false
 		await expect(enable()).rejects.toThrow("Trust")

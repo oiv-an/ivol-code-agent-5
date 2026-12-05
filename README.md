@@ -1,18 +1,18 @@
 # IVOL Code Agent 5
 
-IVOL Code Agent 5 is an AI coding agent for VS Code and JetBrains IDEs, built on the open-source upstream **v5.16.2** codebase (Kilo Code legacy, which is derived from Roo Code and Cline). The latest VS Code release is **5.17.151**; the nine separate PhpStorm, IntelliJ IDEA, PyCharm and WebStorm packages remain at **5.17.136**.
+IVOL Code Agent 5 is an AI coding agent for VS Code and JetBrains IDEs, built on the open-source upstream **v5.16.2** codebase (Kilo Code legacy, which is derived from Roo Code and Cline). The latest VS Code release is **5.17.153**; the nine separate PhpStorm, IntelliJ IDEA, PyCharm and WebStorm packages remain at **5.17.136**.
 
 This is an independent, unofficial fork. It is not affiliated with or endorsed by the original upstream authors.
 
-**Current VS Code version: 5.17.151. JetBrains packages: 5.17.136.** The full per-version history is in [CHANGELOG.md](CHANGELOG.md). This README summarizes everything that differs from upstream 5.16.2.
+**Current VS Code version: 5.17.153. JetBrains packages: 5.17.136.** The full per-version history is in [CHANGELOG.md](CHANGELOG.md). This README summarizes everything that differs from upstream 5.16.2.
 
 ## Install
 
-**[Download VS Code 5.17.151](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.151)** — VSIX and SHA-256 checksums. [JetBrains packages 5.17.136](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.136) remain available without rebuilding. [Choose your exact IDE package](DOWNLOADS.md).
+**[Download VS Code 5.17.153](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.153)** — VSIX and SHA-256 checksums. [JetBrains packages 5.17.136](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.136) remain available without rebuilding. [Choose your exact IDE package](DOWNLOADS.md).
 
 | Editor        | Packages                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| VS Code       | [Marketplace](https://marketplace.visualstudio.com/items?itemName=ivol.ivol-code-agent-5), [Open VSX](https://open-vsx.org/extension/ivol/ivol-code-agent-5), or [VSIX](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.151/ivol-code-agent-5-5.17.151.vsix)                                                                                                                     |
+| VS Code       | [Marketplace](https://marketplace.visualstudio.com/items?itemName=ivol.ivol-code-agent-5), [Open VSX](https://open-vsx.org/extension/ivol/ivol-code-agent-5), or [VSIX](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.153/ivol-code-agent-5-5.17.153.vsix)                                                                                                                     |
 | PhpStorm      | [2026.2](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-phpstorm.zip)                                                                                                                                                                                                                                                                            |
 | IntelliJ IDEA | [2026.2](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-intellij-idea.zip), [2025.3](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-intellij-idea-2025.3.zip)                                                                                                                                |
 | PyCharm       | [2025.1](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-pycharm-2025.1.zip), [2026.1](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-pycharm-2026.1.zip), [2026.2](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-pycharm-2026.2.zip)    |
@@ -101,7 +101,7 @@ Ordinary releases publish VS Code to both stores and GitHub Releases with update
 
 - **Custom task names:** rename tasks inline from recent tasks or full history without editing the conversation. Search matches both the custom name and original prompt; clearing the name restores the original preview. Recent-task cards also offer deletion with confirmation. Tasks with very long first messages open the rename field with a short editable excerpt selected for replacement. When a custom name is set, the task header shows it instead of the first message. Available in VS Code 5.17.145; existing JetBrains packages remain at 5.17.136.
 - **Automatic model prices from OpenRouter:** OpenAI-compatible models without configured prices (for example proxy aliases such as `3-claude-opus`) take input, output and cache prices from the public OpenRouter catalog. The newest matching model is used when the alias has no version; the catalog is cached for 24 hours. Manual prices always win, and a settings button copies the OpenRouter prices into the profile. Task cost is therefore shown for new requests. Available in VS Code 5.17.147.
-- New tasks are stored **inside each project** in a hidden `.ivol/` folder with automatic Git exclusion, so history and checkpoints move with the project. Older tasks in global storage can be copied with verification.
+- New tasks are stored **inside each project** in a hidden `.ivol/` folder with automatic Git exclusion, so history and checkpoints move with the project. Older tasks in global storage can be copied with verification. Resetting `.ivol/task-history.json` to `[]` or opening a damaged index no longer prevents the sidebar from loading (VS Code 5.17.153).
 - History writes are atomic and recover after interrupted window reloads. Incomplete restores cannot overwrite saved conversations.
 - When a task cannot start, an explicit **Retry** action is offered instead of a stuck chat.
 - Restoring a checkpoint no longer shows false timeout or "superseded" errors and cancels a pending compression.
@@ -109,7 +109,7 @@ Ordinary releases publish VS Code to both stores and GitHub Releases with update
 
 ### Browser control
 
-- **BrowserOS neo** integration through local MCP with one-button connect, confirmed browser launch and connection recovery after startup delays.
+- **BrowserOS neo** integration through local MCP with one-button connect, confirmed browser launch and connection recovery after startup delays. When the browser is not running, reconnection stops after a few attempts instead of retrying endlessly across windows (VS Code 5.17.152).
 - **Personal Chrome control** (preview) through a browser extension, with per-task consent, background tabs, visible tab groups, and pause and revoke controls.
 - Browser approval is **remembered per task** across window reloads and browser restarts. A browser checkmark beside auto-approval revokes it. If the browser session drops or expires, the next browser action reconnects without asking again; only a manual pause or revoke requires a new approval.
 - Browser scripts (`run`, `evaluate`) are allowed after explicit approval. Element interactions still require a fresh page observation.

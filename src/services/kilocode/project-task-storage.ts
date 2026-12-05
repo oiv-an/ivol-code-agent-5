@@ -99,12 +99,17 @@ function readIndex(workspace: string): ProjectIndex {
 	if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.data
 	let data: ProjectIndex
 	try {
-		data = JSON.parse(fs.readFileSync(file, "utf8"))
+		const raw = JSON.parse(fs.readFileSync(file, "utf8"))
+		if (Array.isArray(raw) && raw.length === 0) {
+			data = { version: 1, items: [], deletedIds: [] }
+		} else {
+			data = raw
+		}
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === "ENOENT") return { version: 1, items: [], deletedIds: [] }
 		throw error
 	}
-	if (data.version !== 1 || !Array.isArray(data.items) || !Array.isArray(data.deletedIds)) {
+	if (!data || data.version !== 1 || !Array.isArray(data.items) || !Array.isArray(data.deletedIds)) {
 		throw new Error(`Invalid project task index: ${file}`)
 	}
 	data.items = data.items.map((item) => {
