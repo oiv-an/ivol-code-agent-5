@@ -1199,6 +1199,9 @@ export class ClineProvider
 
 			// Properly dispose of the old task to ensure garbage collection
 			const oldTask = this.clineStack[stackIndex]
+			this.log(
+				`[createTaskWithHistoryItem] replacing ${oldTask.taskId}.${oldTask.instanceId} with instance ${task.instanceId}`,
+			) // kilocode_change
 
 			// Abort the old task to stop running processes and mark as abandoned
 			try {
@@ -3585,6 +3588,7 @@ export class ClineProvider
 		}
 
 		console.log(`[cancelTask] cancelling task ${task.taskId}.${task.instanceId}`)
+		this.log(`[cancelTask] stopping task ${task.taskId}.${task.instanceId}`) // kilocode_change
 
 		const { historyItem, uiMessagesFilePath } = await this.getTaskWithId(task.taskId)
 
@@ -3647,6 +3651,32 @@ export class ClineProvider
 		// Clears task again, so we need to abortTask manually above.
 		await this.createTaskWithHistoryItem({ ...historyItem, rootTask, parentTask })
 	}
+
+	// kilocode_change start: recovery for a task left with no question, no request and no Stop.
+	/** Tells the webview whether the current task is stalled (see Task.isStalledWithoutPrompt). */
+	public async postTaskActivity(taskId?: string): Promise<void> {
+		const task = this.getCurrentTask()
+		if (!task || (taskId && task.taskId !== taskId)) return
+		await this.postMessageToWebview({
+			type: "taskActivity",
+			taskActivity: { taskId: task.taskId, stalled: task.isStalledWithoutPrompt() },
+		})
+	}
+
+	/** Reopens a stalled current task from its saved history so it shows Resume again. */
+	public async recoverStalledTask(taskId?: string): Promise<void> {
+		const task = this.getCurrentTask()
+		if (!task || (taskId && task.taskId !== taskId)) return
+		if (!task.isStalledWithoutPrompt()) {
+			this.log(`[recoverStalledTask] task ${task.taskId}.${task.instanceId} is active; nothing to recover`)
+			await this.postTaskActivity(task.taskId)
+			return
+		}
+		this.log(`[recoverStalledTask] reopening stalled task ${task.taskId}.${task.instanceId} from saved history`)
+		const { historyItem } = await this.getTaskWithId(task.taskId)
+		await this.createTaskWithHistoryItem({ ...historyItem, rootTask: task.rootTask, parentTask: task.parentTask })
+	}
+	// kilocode_change end
 
 	// Clear the current task without treating it as a subtask.
 	// This is used when the user cancels a task that is not a subtask.

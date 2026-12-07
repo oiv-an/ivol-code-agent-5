@@ -85,6 +85,10 @@
 		"title": "Aufgabe fortsetzen",
 		"tooltip": "Aktuelle Aufgabe fortsetzen"
 	},
+	"recoverTask": {
+		"title": "Fortsetzen",
+		"tooltip": "Die Aufgabe hat ohne Frage und ohne laufende Anfrage angehalten. Aus dem gespeicherten Verlauf neu öffnen, um fortzufahren."
+	},
 	"terminate": {
 		"title": "Beenden",
 		"tooltip": "Aktuelle Aufgabe beenden"

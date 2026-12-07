@@ -1,5 +1,9 @@
 # IVOL Code Agent 5
 
+## 5.17.157
+
+- Retry after a failed request now starts a new request with its own row and the usual Stop and Resume, instead of silently replaying the failed one; pressing Stop right after Retry no longer leaves the chat without any buttons. If a task still ends up with no question, no running request and no Stop, a Continue button appears and reopens the task from its saved history.
+
 ## 5.17.156
 
 - Provider timeouts: when a provider sends no response at all before the request timeout, Retry and Start New Task now appear right away instead of after two more automatic attempts with the same full wait.

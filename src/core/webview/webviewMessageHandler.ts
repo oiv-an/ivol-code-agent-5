@@ -1682,6 +1682,14 @@ export const webviewMessageHandler = async (
 		case "cancelTask":
 			await provider.cancelTask()
 			break
+		// kilocode_change start
+		case "checkTaskActivity":
+			await provider.postTaskActivity(message.text)
+			break
+		case "recoverStalledTask":
+			await provider.recoverStalledTask(message.text)
+			break
+		// kilocode_change end
 		case "cancelAutoApproval":
 			// Cancel any pending auto-approval timeout for the current task
 			provider.getCurrentTask()?.cancelAutoApprovalTimeout()

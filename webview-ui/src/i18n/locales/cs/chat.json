@@ -97,6 +97,10 @@
 		"title": "Pokračovat v úkolu",
 		"tooltip": "Pokračovat v aktuálním úkolu"
 	},
+	"recoverTask": {
+		"title": "Pokračovat",
+		"tooltip": "Úloha se zastavila bez otázky a bez probíhajícího požadavku. Znovu ji otevřete z uložené historie a pokračujte."
+	},
 	"terminate": {
 		"title": "Ukončit",
 		"tooltip": "Ukončit aktuální úkol"

@@ -93,6 +93,10 @@
 		"title": "繼續任務",
 		"tooltip": "繼續目前的任務"
 	},
+	"recoverTask": {
+		"title": "繼續",
+		"tooltip": "任務已停止，既沒有問題也沒有進行中的請求。從已儲存的歷史記錄重新開啟任務以繼續。"
+	},
 	"terminate": {
 		"title": "終止",
 		"tooltip": "結束目前的任務"

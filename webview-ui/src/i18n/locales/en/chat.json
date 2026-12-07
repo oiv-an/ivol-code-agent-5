@@ -181,6 +181,10 @@
 		"title": "Continue",
 		"tooltip": "Resume the current task"
 	},
+	"recoverTask": {
+		"title": "Continue",
+		"tooltip": "The task stopped without a question or a running request. Reopen it from its saved history to continue."
+	},
 	"terminate": {
 		"title": "New task",
 		"tooltip": "Start a new task"

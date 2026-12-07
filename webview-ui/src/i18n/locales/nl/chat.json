@@ -85,6 +85,10 @@
 		"title": "Taak hervatten",
 		"tooltip": "Ga door met de huidige taak"
 	},
+	"recoverTask": {
+		"title": "Doorgaan",
+		"tooltip": "De taak is gestopt zonder vraag en zonder lopend verzoek. Open de taak opnieuw vanuit de opgeslagen geschiedenis om door te gaan."
+	},
 	"terminate": {
 		"title": "Beëindigen",
 		"tooltip": "Beëindig de huidige taak"

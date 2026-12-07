@@ -221,6 +221,16 @@ const OPENAI_RESPONSE_WAIT_TIMEOUT_CODES = new Set([
 	"UND_ERR_BODY_TIMEOUT",
 ])
 const REQUEST_CLEANUP_ABORT_REASON = Symbol("completed request cleanup")
+/**
+ * The user pressed Retry after a failed request. The ordinary request loop starts a fresh
+ * attempt with its own request row, so Stop and Resume behave exactly as for any request.
+ */
+export class ManualApiRetryRequested extends Error {
+	constructor() {
+		super("The user requested a fresh API attempt")
+		this.name = "ManualApiRetryRequested"
+	}
+}
 // kilocode_change end
 
 const CONFIGURED_SECRET_KEY_PATTERN =
@@ -878,6 +888,24 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 	}
 
 	// kilocode_change start
+	/**
+	 * True when nothing in this task can move it forward: no question waits for the user,
+	 * no request or tool loop runs and no context work is in progress. The chat then has no
+	 * buttons and no Stop, so the webview offers to reopen the task from its saved history.
+	 */
+	public isStalledWithoutPrompt(): boolean {
+		return (
+			!this.abort &&
+			!this.abandoned &&
+			this.remotePendingAsk === undefined &&
+			!this.ordinaryRequestLoopActive &&
+			!this.isStreaming &&
+			!this.isWaitingForFirstChunk &&
+			!this.contextPreparation &&
+			!this.manualContextCondensationInProgress
+		)
+	}
+
 	public lifecycleFailed = false
 
 	private async reportLifecycleFailure(error: unknown): Promise<void> {
@@ -3113,6 +3141,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		})
 	}
 
+	// kilocode_change: resume steps in the plugin log locate a rebuild that stops before Resume.
+	private logResumeStep(step: string) {
+		this.providerRef.deref()?.log?.(`[resume] ${this.taskId}.${this.instanceId} ${step}`)
+	}
+
 	private async resumeTaskFromHistory() {
 		if (this.enableBridge) {
 			try {
@@ -3168,6 +3201,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 
 		await this.overwriteClineMessages(modifiedClineMessages)
 		this.clineMessages = await this.getSavedClineMessages()
+		this.logResumeStep("chat history saved") // kilocode_change
 
 		// Now present the cline messages to the user and ask if they want to
 		// resume (NOTE: we ran into a bug before where the
@@ -3223,6 +3257,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		// resume ask is sent as a lightweight messageCreated delta, so the webview
 		// must first know the active task id and the existing conversation.
 		await this.providerRef.deref()?.postStateToWebview()
+		this.logResumeStep(`state sent, showing ${askType}`)
 		const { response, text, images } = await this.ask(askType)
 		// kilocode_change end
 
@@ -3773,6 +3808,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			includeFileDetails: boolean
 			retryAttempt?: number
 			userMessageWasRemoved?: boolean // Track if user message was removed due to empty response
+			freshApiRetryBudget?: boolean // kilocode_change: a manual Retry restarts the automatic budget
 		}
 
 		const stack: StackItem[] = [{ userContent, includeFileDetails, retryAttempt: 0 }]
@@ -4097,7 +4133,10 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				// Yields only if the first chunk is successful, otherwise will
 				// allow the user to retry the request (most likely due to rate
 				// limit error, which gets thrown on the first chunk).
-				const stream = this.attemptApiRequest(currentItem.retryAttempt ?? 0, { skipProviderRateLimit: true })
+				const stream = this.attemptApiRequest(
+					currentItem.freshApiRetryBudget ? 0 : (currentItem.retryAttempt ?? 0), // kilocode_change
+					{ skipProviderRateLimit: true },
+				)
 				let assistantMessage = ""
 				let reasoningMessage = ""
 				let pendingGroundingSources: GroundingSource[] = []
@@ -4766,6 +4805,18 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 					}
 					// kilocode_change end
 				} catch (error) {
+					// kilocode_change start: Retry after a failed request is a new ordinary attempt.
+					// The failed attempt keeps its row; the user message is already in history.
+					if (error instanceof ManualApiRetryRequested && !this.abort && !this.abandoned) {
+						stack.push({
+							userContent: currentUserContent,
+							includeFileDetails: false,
+							retryAttempt: (currentItem.retryAttempt ?? 0) + 1,
+							freshApiRetryBudget: true,
+						})
+						continue
+					}
+					// kilocode_change end
 					// Abandoned happens when extension is no longer waiting for the
 					// Cline instance to finish aborting (error is thrown here when
 					// any function in the for loop throws due to this.abort).
@@ -5667,16 +5718,8 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			return false
 		}
 
-		if (requestMessage) {
-			const requestInfo = JSON.parse(requestMessage.text || "{}") as ClineApiReqInfo
-			delete requestInfo.cancelReason
-			delete requestInfo.streamingFailedMessage
-			requestMessage.text = JSON.stringify(requestInfo)
-			await this.saveClineMessages()
-			await this.updateClineMessage(requestMessage)
-		}
+		// The failed attempt keeps its row; the ordinary loop adds a new row for the retry.
 		await this.say("api_req_retried")
-		this.isStreaming = true
 		return true
 	}
 
@@ -6301,35 +6344,15 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 
 					return
 				} else {
-					// kilocode_change start: a bounded transport failure is a genuine
-					// manual decision, never another outer-loop automatic replay.
-					// The same applies to a provider that kept rejecting the request (HTTP 400)
-					// after its automatic retries: show Retry / Start New Task instead of
-					// leaving the chat on a stale error card.
-					if (this.isOpenAiRequestTransportError(error) || (autoApprovalEnabled && isBadRequest)) {
-						if (!(await this.askToRetryApiRequest(error))) {
-							throw new NonRetryableApiError("API request failed; automatic retries stopped")
-						}
-						yield* this.attemptApiRequest()
-						return
+					// kilocode_change start: every manual decision after a failed first chunk
+					// (bounded transport failures, rejected requests, no auto-approval) uses one
+					// path. The failed attempt keeps its row; Retry hands a fresh attempt to the
+					// ordinary request loop instead of replaying it inside this failed one.
+					if (!(await this.askToRetryApiRequest(error))) {
+						throw new NonRetryableApiError("API request failed; automatic retries stopped")
 					}
+					throw new ManualApiRetryRequested()
 					// kilocode_change end
-					const { response } = await this.ask(
-						"api_req_failed",
-						error.message ?? JSON.stringify(serializeError(error), null, 2),
-					)
-
-					if (response !== "yesButtonClicked") {
-						// This will never happen since if noButtonClicked, we will
-						// clear current task, aborting this instance.
-						throw new Error("API request failed")
-					}
-
-					await this.say("api_req_retried")
-
-					// Delegate generator output from the recursive call.
-					yield* this.attemptApiRequest()
-					return
 				}
 				// kilocode_change start
 			} finally {

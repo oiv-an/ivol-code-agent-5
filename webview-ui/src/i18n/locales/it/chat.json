@@ -85,6 +85,10 @@
 		"title": "Riprendi attività",
 		"tooltip": "Continua l'attività corrente"
 	},
+	"recoverTask": {
+		"title": "Continua",
+		"tooltip": "L'attività si è fermata senza una domanda né una richiesta in corso. Riaprila dalla cronologia salvata per continuare."
+	},
 	"terminate": {
 		"title": "Termina",
 		"tooltip": "Termina l'attività corrente"

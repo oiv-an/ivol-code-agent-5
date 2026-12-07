@@ -85,6 +85,10 @@
 		"title": "Tiếp tục nhiệm vụ",
 		"tooltip": "Tiếp tục nhiệm vụ hiện tại"
 	},
+	"recoverTask": {
+		"title": "Tiếp tục",
+		"tooltip": "Tác vụ đã dừng mà không có câu hỏi hay yêu cầu nào đang chạy. Mở lại tác vụ từ lịch sử đã lưu để tiếp tục."
+	},
 	"terminate": {
 		"title": "Kết thúc",
 		"tooltip": "Kết thúc nhiệm vụ hiện tại"

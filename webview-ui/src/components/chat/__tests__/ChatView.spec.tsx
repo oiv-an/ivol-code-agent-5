@@ -7,7 +7,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ExtensionStateContextProvider } from "@src/context/ExtensionStateContext"
 import { vscode } from "@src/utils/vscode"
 
-import ChatView, { ChatViewProps, ChatViewRef } from "../ChatView" // kilocode_change: exercise the same acceptance shortcut exposed to the host.
+import ChatView, {
+	ChatViewProps,
+	ChatViewRef,
+	STALLED_TASK_FIRST_CHECK_MS, // kilocode_change
+} from "../ChatView" // kilocode_change: exercise the same acceptance shortcut exposed to the host.
 
 // Define minimal types needed for testing
 interface ClineMessage {
@@ -2215,5 +2219,66 @@ describe("ChatView - automatic retry after a provider error", () => {
 		})
 		expect(view.queryByText("chat:cancel.title")).not.toBeInTheDocument()
 	})
+})
+
+describe("ChatView - task left without a question, request or Stop", () => {
+	beforeEach(() => vi.clearAllMocks())
+
+	// The rebuilt task removed the unfinished request row and never asked anything.
+	const stalledMessages = (taskTs: number): ClineMessage[] => [
+		{ type: "say", say: "text", ts: taskTs, text: "Original task" },
+		{
+			type: "say",
+			say: "api_req_started",
+			ts: taskTs + 1,
+			text: JSON.stringify({ apiProtocol: "openai", cost: 0.01 }),
+		},
+		{ type: "say", say: "user_feedback", ts: taskTs + 2, text: "Do it as you recommend" },
+		{ type: "say", say: "api_req_retried", ts: taskTs + 3 },
+	]
+	const showStalledTask = (messages: ClineMessage[]) => {
+		const taskTs = messages[0].ts
+		mockPostMessage({
+			currentTaskId: "task-a",
+			currentTaskItem: { id: "task-a", ts: taskTs, task: "Original task" } as any,
+			clineMessages: messages,
+		})
+	}
+	const checkSent = () =>
+		vi
+			.mocked(vscode.postMessage)
+			.mock.calls.some(([message]) => message.type === "checkTaskActivity" && message.text === "task-a")
+	const waitForFirstCheck = { timeout: STALLED_TASK_FIRST_CHECK_MS + 3_000 }
+
+	it("offers Continue once the extension confirms the task is stalled", async () => {
+		const view = renderChatView()
+		showStalledTask(stalledMessages(Date.now() - 60_000))
+		await waitFor(() => expect(checkSent()).toBe(true), waitForFirstCheck)
+		expect(view.queryByText("chat:recoverTask.title")).not.toBeInTheDocument()
+
+		window.postMessage({ type: "taskActivity", taskActivity: { taskId: "task-a", stalled: true } }, "*")
+		await waitFor(() => expect(view.getByText("chat:recoverTask.title")).toBeEnabled())
+		fireEvent.click(view.getByText("chat:recoverTask.title"))
+		expect(vscode.postMessage).toHaveBeenCalledWith({ type: "recoverStalledTask", text: "task-a" })
+		await waitFor(() => expect(view.queryByText("chat:recoverTask.title")).not.toBeInTheDocument())
+	}, 15_000)
+
+	it("shows nothing while the extension reports the task as active", async () => {
+		const view = renderChatView()
+		showStalledTask(stalledMessages(Date.now() - 60_000))
+		await waitFor(() => expect(checkSent()).toBe(true), waitForFirstCheck)
+		window.postMessage({ type: "taskActivity", taskActivity: { taskId: "task-a", stalled: false } }, "*")
+		await new Promise((resolve) => setTimeout(resolve, 200))
+		expect(view.queryByText("chat:recoverTask.title")).not.toBeInTheDocument()
+	}, 15_000)
+
+	it("does not check a task that waits for the user's answer", async () => {
+		const view = renderChatView()
+		const taskTs = Date.now() - 60_000
+		showStalledTask([...stalledMessages(taskTs), { type: "ask", ask: "resume_task", ts: taskTs + 4 }])
+		await waitFor(() => expect(view.getByText("chat:resumeTask.title")).toBeInTheDocument())
+		await new Promise((resolve) => setTimeout(resolve, STALLED_TASK_FIRST_CHECK_MS + 500))
+		expect(checkSent()).toBe(false)
+	}, 15_000)
 })
 // kilocode_change end

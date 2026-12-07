@@ -85,6 +85,10 @@
 		"title": "Reprendre la tasca",
 		"tooltip": "Repren la tasca actual"
 	},
+	"recoverTask": {
+		"title": "Continua",
+		"tooltip": "La tasca s'ha aturat sense cap pregunta ni cap sol·licitud en curs. Torna-la a obrir des de l'historial desat per continuar."
+	},
 	"terminate": {
 		"title": "Finalitzar",
 		"tooltip": "Finalitza la tasca actual"

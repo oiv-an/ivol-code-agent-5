@@ -85,6 +85,10 @@
 		"title": "Wznów zadanie",
 		"tooltip": "Kontynuuj bieżące zadanie"
 	},
+	"recoverTask": {
+		"title": "Kontynuuj",
+		"tooltip": "Zadanie zatrzymało się bez pytania i bez trwającego żądania. Otwórz je ponownie z zapisanej historii, aby kontynuować."
+	},
 	"terminate": {
 		"title": "Zakończ",
 		"tooltip": "Zakończ bieżące zadanie"

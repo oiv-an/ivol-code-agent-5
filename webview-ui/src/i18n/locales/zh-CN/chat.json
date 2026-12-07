@@ -85,6 +85,10 @@
 		"title": "恢复任务",
 		"tooltip": "继续当前任务"
 	},
+	"recoverTask": {
+		"title": "继续",
+		"tooltip": "任务已停止，既没有问题也没有正在进行的请求。从已保存的历史记录重新打开任务以继续。"
+	},
 	"terminate": {
 		"title": "结束",
 		"tooltip": "结束当前任务"

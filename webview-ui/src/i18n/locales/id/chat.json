@@ -93,6 +93,10 @@
 		"title": "Lanjutkan Tugas",
 		"tooltip": "Lanjutkan tugas saat ini"
 	},
+	"recoverTask": {
+		"title": "Lanjutkan",
+		"tooltip": "Tugas berhenti tanpa pertanyaan atau permintaan yang sedang berjalan. Buka kembali dari riwayat tersimpan untuk melanjutkan."
+	},
 	"terminate": {
 		"title": "Hentikan",
 		"tooltip": "Akhiri tugas saat ini"

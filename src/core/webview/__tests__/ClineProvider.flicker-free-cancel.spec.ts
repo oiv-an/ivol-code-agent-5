@@ -346,4 +346,49 @@ describe("ClineProvider flicker-free cancel", () => {
 		expect((provider as any).clineStack[0]).toBe(mockParentTask)
 		expect((provider as any).clineStack[1]).toBe(mockTask2)
 	})
+
+	// kilocode_change start - a task left without a question, request or Stop can be reopened.
+	describe("stalled task recovery", () => {
+		beforeEach(() => {
+			;(provider as any).clineStack = [mockTask1]
+			provider.postMessageToWebview = vi.fn().mockResolvedValue(undefined)
+		})
+
+		it("reports whether the current task is stalled", async () => {
+			mockTask1.isStalledWithoutPrompt = vi.fn().mockReturnValue(true)
+			await provider.postTaskActivity("task-1")
+			expect(provider.postMessageToWebview).toHaveBeenCalledWith({
+				type: "taskActivity",
+				taskActivity: { taskId: "task-1", stalled: true },
+			})
+		})
+
+		it("reopens a stalled task from its saved history", async () => {
+			mockTask1.isStalledWithoutPrompt = vi.fn().mockReturnValue(true)
+			const reopen = vi.spyOn(provider, "createTaskWithHistoryItem").mockResolvedValue(mockTask2)
+			await provider.recoverStalledTask("task-1")
+			expect(reopen).toHaveBeenCalledWith(expect.objectContaining({ id: "task-1" }))
+		})
+
+		it("leaves an active task untouched and refreshes the webview's view of it", async () => {
+			mockTask1.isStalledWithoutPrompt = vi.fn().mockReturnValue(false)
+			const reopen = vi.spyOn(provider, "createTaskWithHistoryItem")
+			await provider.recoverStalledTask("task-1")
+			expect(reopen).not.toHaveBeenCalled()
+			expect(provider.postMessageToWebview).toHaveBeenCalledWith({
+				type: "taskActivity",
+				taskActivity: { taskId: "task-1", stalled: false },
+			})
+		})
+
+		it("ignores a request for a task that is no longer current", async () => {
+			mockTask1.isStalledWithoutPrompt = vi.fn().mockReturnValue(true)
+			const reopen = vi.spyOn(provider, "createTaskWithHistoryItem")
+			await provider.recoverStalledTask("another-task")
+			await provider.postTaskActivity("another-task")
+			expect(reopen).not.toHaveBeenCalled()
+			expect(provider.postMessageToWebview).not.toHaveBeenCalled()
+		})
+	})
+	// kilocode_change end
 })

@@ -85,6 +85,10 @@
 		"title": "Retomar tarefa",
 		"tooltip": "Continuar a tarefa atual"
 	},
+	"recoverTask": {
+		"title": "Continuar",
+		"tooltip": "A tarefa parou sem uma pergunta nem uma solicitação em andamento. Reabra-a a partir do histórico salvo para continuar."
+	},
 	"terminate": {
 		"title": "Terminar",
 		"tooltip": "Encerrar a tarefa atual"

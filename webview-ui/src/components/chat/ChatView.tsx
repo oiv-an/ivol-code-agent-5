@@ -73,6 +73,10 @@ export interface ChatViewRef {
 }
 
 export const MAX_IMAGES_PER_MESSAGE = 20 // This is the Anthropic limit.
+// kilocode_change start: how long a chat may stay without any control before the stalled-task check.
+export const STALLED_TASK_FIRST_CHECK_MS = 4_000
+export const STALLED_TASK_RECHECK_MS = 10_000
+// kilocode_change end
 
 const isMac = navigator.platform.toUpperCase().indexOf("MAC") >= 0
 
@@ -846,6 +850,35 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 	}, [operationActive])
 	useEffect(() => setOperationExpanded(false), [currentTaskId])
 
+	// kilocode_change start: a chat left with no question, no request and no Stop asks the
+	// extension whether the task is really stalled; only then it offers to reopen the task.
+	const [stalledTaskOffer, setStalledTaskOffer] = useState(false)
+	const chatWithoutControls =
+		!!task &&
+		!!currentTaskItem?.id &&
+		!clineAsk &&
+		!isStreaming &&
+		!enableButtons &&
+		!primaryButtonText &&
+		!secondaryButtonText &&
+		!isCondensing &&
+		!isPreparingContextHandoff &&
+		!currentTaskOperation
+	const stalledCheckTaskId = chatWithoutControls ? currentTaskItem?.id : undefined
+	useEffect(() => {
+		setStalledTaskOffer(false)
+		if (!stalledCheckTaskId) return
+		const check = () => vscode.postMessage({ type: "checkTaskActivity", text: stalledCheckTaskId })
+		const first = setTimeout(check, STALLED_TASK_FIRST_CHECK_MS)
+		const repeat = setInterval(check, STALLED_TASK_RECHECK_MS)
+		return () => {
+			clearTimeout(first)
+			clearInterval(repeat)
+		}
+	}, [stalledCheckTaskId, messages.length, lastMessage?.ts])
+	const showRecoverTask = stalledTaskOffer && chatWithoutControls
+	// kilocode_change end
+
 	const markFollowUpAsAnswered = useCallback(() => {
 		const lastFollowUpMessage = messagesRef.current.findLast((msg: ClineMessage) => msg.ask === "followup")
 		if (lastFollowUpMessage) {
@@ -1257,6 +1290,13 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 				case "interactionRequired":
 					playSound("notification")
 					break
+				// kilocode_change start
+				case "taskActivity":
+					if (message.taskActivity && message.taskActivity.taskId === currentTaskIdRef.current) {
+						setStalledTaskOffer(message.taskActivity.stalled)
+					}
+					break
+				// kilocode_change end
 				case "taskWithAggregatedCosts":
 					if (message.text && message.aggregatedCosts) {
 						setAggregatedCostsMap(
@@ -1937,7 +1977,8 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 		})
 	}
 
-	const areButtonsVisible = showScrollToBottom || primaryButtonText || secondaryButtonText || isStreaming
+	const areButtonsVisible =
+		showScrollToBottom || primaryButtonText || secondaryButtonText || isStreaming || showRecoverTask // kilocode_change
 
 	return (
 		<div
@@ -2213,7 +2254,7 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 							className={`flex h-9 items-center mb-1 px-[15px] ${
 								showScrollToBottom
 									? "opacity-100"
-									: enableButtons || (isStreaming && !didClickCancel) // kilocode_change
+									: enableButtons || (isStreaming && !didClickCancel) || showRecoverTask // kilocode_change
 										? "opacity-100"
 										: "opacity-50"
 							}`}>
@@ -2234,6 +2275,23 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 								</StandardTooltip>
 							) : (
 								<>
+									{/* kilocode_change start: reopen a task left with no question, request or Stop */}
+									{showRecoverTask && (
+										<StandardTooltip content={t("chat:recoverTask.tooltip")}>
+											<Button
+												className="flex-[2] mr-0"
+												onClick={() => {
+													vscode.postMessage({
+														type: "recoverStalledTask",
+														text: currentTaskItem?.id,
+													})
+													setStalledTaskOffer(false)
+												}}>
+												{t("chat:recoverTask.title")}
+											</Button>
+										</StandardTooltip>
+									)}
+									{/* kilocode_change end */}
 									{primaryButtonText && !isStreaming && (
 										<StandardTooltip
 											content={

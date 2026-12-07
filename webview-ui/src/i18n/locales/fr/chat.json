@@ -85,6 +85,10 @@
 		"title": "Reprendre la tâche",
 		"tooltip": "Continuer la tâche actuelle"
 	},
+	"recoverTask": {
+		"title": "Continuer",
+		"tooltip": "La tâche s'est arrêtée sans question ni requête en cours. Rouvrez-la depuis son historique enregistré pour continuer."
+	},
 	"terminate": {
 		"title": "Terminer",
 		"tooltip": "Terminer la tâche actuelle"

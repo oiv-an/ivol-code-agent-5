@@ -85,6 +85,10 @@
 		"title": "Göreve Devam Et",
 		"tooltip": "Mevcut göreve devam et"
 	},
+	"recoverTask": {
+		"title": "Devam et",
+		"tooltip": "Görev bir soru veya devam eden bir istek olmadan durdu. Devam etmek için görevi kayıtlı geçmişinden yeniden açın."
+	},
 	"terminate": {
 		"title": "Sonlandır",
 		"tooltip": "Mevcut görevi sonlandır"

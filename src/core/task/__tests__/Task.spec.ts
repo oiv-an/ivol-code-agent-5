@@ -66,7 +66,7 @@ import { Anthropic } from "@anthropic-ai/sdk"
 import type { GlobalState, ProviderSettings, ModelInfo } from "@roo-code/types"
 import { TelemetryService } from "@roo-code/telemetry"
 
-import { Task } from "../Task"
+import { Task, ManualApiRetryRequested } from "../Task" // kilocode_change
 import { AskIgnoredError } from "../AskIgnoredError" // kilocode_change
 import { ClineProvider } from "../../webview/ClineProvider"
 import { ApiStreamChunk } from "../../../api/transform/stream"
@@ -586,24 +586,37 @@ describe("Cline", () => {
 			expect(signals.every((signal) => signal.aborted)).toBe(true)
 		})
 
-		it("manual Retry starts a fresh bounded budget without changing conversation history", async () => {
+		// Requests rows of the chat, in order.
+		const requestRows = (task: Task) =>
+			task.clineMessages
+				.filter((message) => message.say === "api_req_started")
+				.map((message) => JSON.parse(message.text || "{}"))
+		const userTurnsWith = (task: Task, text: string) =>
+			task.apiConversationHistory.filter(
+				(message) =>
+					message.role === "user" &&
+					Array.isArray(message.content) &&
+					message.content.some((block) => block.type === "text" && block.text.includes(text)),
+			).length
+
+		it("manual Retry starts a fresh request with its own row and a fresh bounded budget", async () => {
 			const task = createTransportTask()
-			task.apiConversationHistory = [{ role: "user", content: [{ type: "text", text: "keep exactly once" }] }]
-			task.clineMessages.push({ ts: 1, type: "say", say: "api_req_started", text: "{}" })
-			const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(() => {
-				expect(JSON.parse(task.clineMessages[0].text!)).not.toHaveProperty("cancelReason")
-				expect(JSON.parse(task.clineMessages[0].text!)).not.toHaveProperty("streamingFailedMessage")
-				return failedTransport()
-			})
+			const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(() => failedTransport())
 			const ask = vi
 				.spyOn(task, "ask")
 				.mockResolvedValueOnce({ response: "yesButtonClicked" })
 				.mockResolvedValueOnce({ response: "noButtonClicked" })
-			await expect(task.attemptApiRequest().next()).rejects.toThrow("automatic retries stopped")
+			// Declining ends the loop; the task stops (Start New Task clears it in the UI).
+			await expect(
+				task.recursivelyMakeClineRequests([{ type: "text", text: "keep exactly once" }]),
+			).resolves.toBe(true)
 			expect(createMessage).toHaveBeenCalledTimes(6)
 			expect((task as any).backoffAndAnnounce).toHaveBeenCalledTimes(4)
 			expect(ask).toHaveBeenCalledTimes(2)
-			expect(task.apiConversationHistory).toHaveLength(1)
+			const rows = requestRows(task)
+			expect(rows).toHaveLength(2)
+			expect(rows[0].cancelReason).toBe("streaming_failed")
+			expect(userTurnsWith(task, "keep exactly once")).toBe(1)
 		})
 
 		it("does not retry any first-chunk transport failure when automatic approval is disabled", async () => {
@@ -648,8 +661,28 @@ describe("Cline", () => {
 			},
 		)
 
-		it("sends the request again when the user presses Retry after a response-wait timeout", async () => {
+		it("hands Retry after a response-wait timeout to the request loop and keeps the failed row", async () => {
 			const task = createTransportTask()
+			const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(async function* () {
+				yield* []
+				throw new OpenAiTransportError("OPENAI_REQUEST_TIMEOUT")
+			})
+			task.clineMessages.push({ ts: 1, type: "say", say: "api_req_started", text: "{}" })
+			const ask = vi.spyOn(task, "ask").mockResolvedValueOnce({ response: "yesButtonClicked" })
+			await expect(task.attemptApiRequest().next()).rejects.toBeInstanceOf(ManualApiRetryRequested)
+			expect(createMessage).toHaveBeenCalledTimes(1)
+			expect(ask).toHaveBeenCalledTimes(1)
+			expect(JSON.parse(task.clineMessages[0].text!).cancelReason).toBe("streaming_failed")
+			expect(task.say).toHaveBeenCalledWith("api_req_retried")
+			expect(task.isStreaming).toBe(false)
+			expect((task as any).backoffAndAnnounce).not.toHaveBeenCalled()
+		})
+
+		it("runs the retried request as a new ordinary request after a response-wait timeout", async () => {
+			const task = createTransportTask()
+			vi.spyOn(assistantPresentation, "presentAssistantMessage").mockImplementation(async () => {
+				task.userMessageContentReady = true
+			})
 			let calls = 0
 			const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(() => {
 				calls++
@@ -660,16 +693,46 @@ describe("Cline", () => {
 					})()
 				}
 				return (async function* () {
-					yield { type: "text", text: "answered" } as ApiStreamChunk
+					yield { type: "text" as const, text: "answered" }
+					yield {
+						type: "tool_call" as const,
+						id: "call_complete",
+						name: "attempt_completion",
+						arguments: '{"result":"done"}',
+					}
 				})()
 			})
-			task.clineMessages.push({ ts: 1, type: "say", say: "api_req_started", text: "{}" })
 			const ask = vi.spyOn(task, "ask").mockResolvedValueOnce({ response: "yesButtonClicked" })
-			const first = await task.attemptApiRequest().next()
-			expect(first.value).toEqual({ type: "text", text: "answered" })
+			vi.spyOn(task, "abortTask").mockResolvedValue(undefined)
+			await expect(task.recursivelyMakeClineRequests([{ type: "text", text: "do it once" }])).resolves.toBe(false)
 			expect(createMessage).toHaveBeenCalledTimes(2)
 			expect(ask).toHaveBeenCalledTimes(1)
-			expect((task as any).backoffAndAnnounce).not.toHaveBeenCalled()
+			const rows = requestRows(task)
+			expect(rows).toHaveLength(2)
+			expect(rows[0].cancelReason).toBe("streaming_failed")
+			expect(rows[1].cancelReason).toBeUndefined()
+			expect(userTurnsWith(task, "do it once")).toBe(1)
+			expect(task.apiConversationHistory.at(-1)?.content).toContainEqual({ type: "text", text: "answered" })
+		})
+
+		it("reports a stalled task only when no question, request loop or stream can move it forward", () => {
+			const task = createTransportTask()
+			expect(task.isStalledWithoutPrompt()).toBe(true)
+			const busy: Array<[string, unknown]> = [
+				["isStreaming", true],
+				["isWaitingForFirstChunk", true],
+				["ordinaryRequestLoopActive", true],
+				["remotePendingAsk", { ts: 1, invocation: Symbol("ask") }],
+				["manualContextCondensationInProgress", true],
+				["abandoned", true],
+			]
+			for (const [field, value] of busy) {
+				const previous = (task as any)[field]
+				;(task as any)[field] = value
+				expect(task.isStalledWithoutPrompt()).toBe(false)
+				;(task as any)[field] = previous
+			}
+			expect(task.isStalledWithoutPrompt()).toBe(true)
 		})
 
 		it("keeps automatic retries for a fast connection timeout", async () => {
@@ -709,23 +772,21 @@ describe("Cline", () => {
 			expect((task as any).backoffAndAnnounce).toHaveBeenCalledTimes(2)
 		})
 
-		it("manual Retry after rejected requests sends the request again with a fresh automatic budget", async () => {
+		it("manual Retry after rejected requests starts a new request with a fresh automatic budget", async () => {
 			const task = createTransportTask()
-			let calls = 0
-			const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(() => {
-				calls++
-				if (calls <= 3) return failedWithStatus(400)
-				return (async function* () {
-					yield { type: "text", text: "recovered" } as ApiStreamChunk
-				})()
-			})
-			task.clineMessages.push({ ts: 1, type: "say", say: "api_req_started", text: "{}" })
-			const ask = vi.spyOn(task, "ask").mockResolvedValueOnce({ response: "yesButtonClicked" })
-			const first = await task.attemptApiRequest().next()
-			expect(first.value).toEqual({ type: "text", text: "recovered" })
-			expect(createMessage).toHaveBeenCalledTimes(4)
-			expect(ask).toHaveBeenCalledTimes(1)
-			expect(JSON.parse(task.clineMessages[0].text!)).not.toHaveProperty("cancelReason")
+			const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(() => failedWithStatus(400))
+			const ask = vi
+				.spyOn(task, "ask")
+				.mockResolvedValueOnce({ response: "yesButtonClicked" })
+				.mockResolvedValueOnce({ response: "noButtonClicked" })
+			await expect(task.recursivelyMakeClineRequests([{ type: "text", text: "rejected" }])).resolves.toBe(true)
+			expect(createMessage).toHaveBeenCalledTimes(6)
+			expect((task as any).backoffAndAnnounce).toHaveBeenCalledTimes(4)
+			expect(ask).toHaveBeenCalledTimes(2)
+			const rows = requestRows(task)
+			expect(rows).toHaveLength(2)
+			expect(rows[0].cancelReason).toBe("streaming_failed")
+			expect(userTurnsWith(task, "rejected")).toBe(1)
 		})
 
 		it("keeps retrying server errors automatically without asking", async () => {

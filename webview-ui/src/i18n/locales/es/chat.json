@@ -85,6 +85,10 @@
 		"title": "Reanudar tarea",
 		"tooltip": "Reanudar la tarea actual"
 	},
+	"recoverTask": {
+		"title": "Continuar",
+		"tooltip": "La tarea se detuvo sin una pregunta ni una solicitud en curso. Vuelve a abrirla desde su historial guardado para continuar."
+	},
 	"terminate": {
 		"title": "Terminar",
 		"tooltip": "Terminar la tarea actual"
