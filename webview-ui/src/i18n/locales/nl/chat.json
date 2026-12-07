@@ -148,6 +148,7 @@
 		"cancelled": "API-verzoek geannuleerd",
 		"streamingFailed": "API-streaming mislukt",
 		"rateLimitWait": "Snelheidsbeperking",
+		"retrying": "Verzoek wordt opnieuw geprobeerd…",
 		"errorTitle": "Fout van provider {{code}}",
 		"errorMessage": {
 			"docs": "Documentatie",

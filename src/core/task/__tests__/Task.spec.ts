@@ -625,6 +625,78 @@ describe("Cline", () => {
 			expect((task as any).isOpenAiRequestTransportError(new TypeError("terminated"))).toBe(false)
 		})
 
+		// Provider rejected the request itself (HTTP 400): the same replay keeps failing.
+		const providerHttpError = (status: number) =>
+			Object.assign(new Error(`OpenAI completion error: ${status} Invalid request`), { status })
+		async function* failedWithStatus(status: number): AsyncGenerator<ApiStreamChunk> {
+			yield* []
+			throw providerHttpError(status)
+		}
+
+		it("stops automatic retries of a rejected request (HTTP 400) after two and offers Retry", async () => {
+			const task = createTransportTask()
+			const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(() => failedWithStatus(400))
+			task.clineMessages.push({ ts: 1, type: "say", say: "api_req_started", text: "{}" })
+			const ask = vi.spyOn(task, "ask").mockImplementation(async (type, text) => {
+				expect(type).toBe("api_req_failed")
+				expect(text).toContain("400 Invalid request")
+				expect(createMessage).toHaveBeenCalledTimes(3)
+				expect(task.isStreaming).toBe(false)
+				expect(JSON.parse(task.clineMessages[0].text!).cancelReason).toBe("streaming_failed")
+				return { response: "noButtonClicked" }
+			})
+			await expect(task.attemptApiRequest().next()).rejects.toThrow("automatic retries stopped")
+			expect(ask).toHaveBeenCalledTimes(1)
+			expect((task as any).backoffAndAnnounce).toHaveBeenCalledTimes(2)
+		})
+
+		it("manual Retry after rejected requests sends the request again with a fresh automatic budget", async () => {
+			const task = createTransportTask()
+			let calls = 0
+			const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(() => {
+				calls++
+				if (calls <= 3) return failedWithStatus(400)
+				return (async function* () {
+					yield { type: "text", text: "recovered" } as ApiStreamChunk
+				})()
+			})
+			task.clineMessages.push({ ts: 1, type: "say", say: "api_req_started", text: "{}" })
+			const ask = vi.spyOn(task, "ask").mockResolvedValueOnce({ response: "yesButtonClicked" })
+			const first = await task.attemptApiRequest().next()
+			expect(first.value).toEqual({ type: "text", text: "recovered" })
+			expect(createMessage).toHaveBeenCalledTimes(4)
+			expect(ask).toHaveBeenCalledTimes(1)
+			expect(JSON.parse(task.clineMessages[0].text!)).not.toHaveProperty("cancelReason")
+		})
+
+		it("keeps retrying server errors automatically without asking", async () => {
+			const task = createTransportTask()
+			let calls = 0
+			const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(() => {
+				calls++
+				if (calls <= 4) return failedWithStatus(500)
+				return (async function* () {
+					yield { type: "text", text: "served" } as ApiStreamChunk
+				})()
+			})
+			const ask = vi.spyOn(task, "ask")
+			const first = await task.attemptApiRequest().next()
+			expect(first.value).toEqual({ type: "text", text: "served" })
+			expect(createMessage).toHaveBeenCalledTimes(5)
+			expect((task as any).backoffAndAnnounce).toHaveBeenCalledTimes(4)
+			expect(ask).not.toHaveBeenCalled()
+		})
+
+		it("leaves a rejected request on the existing manual prompt when automatic approval is disabled", async () => {
+			const task = createTransportTask(false)
+			const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(() => failedWithStatus(400))
+			const ask = vi.spyOn(task, "ask").mockResolvedValue({ response: "noButtonClicked" })
+			await expect(task.attemptApiRequest().next()).rejects.toThrow("API request failed")
+			expect(createMessage).toHaveBeenCalledTimes(1)
+			expect(ask).toHaveBeenCalledWith("api_req_failed", expect.stringContaining("400 Invalid request"))
+			expect((task as any).backoffAndAnnounce).not.toHaveBeenCalled()
+		})
+
 		it("cancels the HTTP signal while waiting for the first chunk without asking or retrying", async () => {
 			const task = createTransportTask()
 			let signal!: AbortSignal

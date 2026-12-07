@@ -2163,3 +2163,57 @@ describe("ChatView - Context Condensing Indicator Tests", () => {
 		)
 	})
 })
+
+// kilocode_change start: an automatic retry after a provider error must stay visibly active and cancellable.
+describe("ChatView - automatic retry after a provider error", () => {
+	beforeEach(() => vi.clearAllMocks())
+
+	const retryMessages = (taskTs: number): ClineMessage[] => [
+		{ type: "say", say: "text", ts: taskTs, text: "Original task" },
+		{ type: "say", say: "api_req_started", ts: taskTs + 1, text: JSON.stringify({ apiProtocol: "openai" }) },
+		{ type: "say", say: "api_req_retry_delayed", ts: taskTs + 2, text: "400\nInvalid request\n", partial: false },
+		{ type: "say", say: "api_req_retry_delayed", ts: taskTs + 3, text: "400\nInvalid request\n", partial: false },
+	]
+
+	it("keeps Cancel available while the retry request runs after the countdown", async () => {
+		const view = renderChatView()
+		const taskTs = Date.now() - 5_000
+		mockPostMessage({
+			autoApprovalEnabled: true,
+			currentTaskId: "task-a",
+			currentTaskItem: { id: "task-a", ts: taskTs, task: "Original task" } as any,
+			clineMessages: retryMessages(taskTs),
+		})
+
+		await waitFor(() => {
+			expect(view.getByText("chat:cancel.title")).toBeEnabled()
+		})
+	})
+
+	it("replaces Cancel with Retry and Start New Task once automatic retries stop", async () => {
+		const view = renderChatView()
+		const taskTs = Date.now() - 5_000
+		mockPostMessage({
+			autoApprovalEnabled: true,
+			currentTaskId: "task-a",
+			currentTaskItem: { id: "task-a", ts: taskTs, task: "Original task" } as any,
+			clineMessages: [
+				...retryMessages(taskTs),
+				{
+					type: "ask",
+					ask: "api_req_failed",
+					ts: taskTs + 4,
+					text: "OpenAI completion error: 400 Invalid request",
+					partial: false,
+				},
+			],
+		})
+
+		await waitFor(() => {
+			expect(view.getByText("chat:retry.title")).toBeEnabled()
+			expect(view.getByText("chat:startNewTask.title")).toBeEnabled()
+		})
+		expect(view.queryByText("chat:cancel.title")).not.toBeInTheDocument()
+	})
+})
+// kilocode_change end

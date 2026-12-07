@@ -153,6 +153,7 @@
 		"cancelled": "API अनुरोध रद्द किया गया",
 		"streamingFailed": "API स्ट्रीमिंग विफल हुई",
 		"rateLimitWait": "दर सीमा",
+		"retrying": "अनुरोध फिर से भेजा जा रहा है…",
 		"errorTitle": "प्रदाता त्रुटि {{code}}",
 		"errorMessage": {
 			"docs": "डॉक्स",

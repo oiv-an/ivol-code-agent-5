@@ -1309,16 +1309,27 @@ export const ChatRowContent = ({
 						const retryTimerMatch = message.text.match(/<retry_timer>(.*?)<\/retry_timer>/)
 						const retryTimer = retryTimerMatch && retryTimerMatch[1] ? parseInt(retryTimerMatch[1], 10) : 0
 						rawError = message.text.replace(/<retry_timer>(.*?)<\/retry_timer>/, "").trim()
-						retryInfo = retryTimer > 0 && (
-							<p
-								className={cn(
-									"mt-2 font-light text-xs  text-vscode-descriptionForeground cursor-default flex items-center gap-1 transition-all duration-1000",
-									retryTimer === 0 ? "opacity-0 max-h-0" : "max-h-2 opacity-100",
-								)}>
-								<Repeat2 className="size-3" strokeWidth={1.5} />
-								<span>{retryTimer}s</span>
-							</p>
-						)
+						retryInfo =
+							retryTimer > 0 ? (
+								<p
+									className={cn(
+										"mt-2 font-light text-xs  text-vscode-descriptionForeground cursor-default flex items-center gap-1 transition-all duration-1000",
+										retryTimer === 0 ? "opacity-0 max-h-0" : "max-h-2 opacity-100",
+									)}>
+									<Repeat2 className="size-3" strokeWidth={1.5} />
+									<span>{retryTimer}s</span>
+								</p>
+							) : // kilocode_change start: a finished countdown on the newest row means the
+							// automatic retry request is in flight; never leave a silent stale error.
+							isLast && message.partial !== true ? (
+								<p
+									className="mt-2 font-light text-xs text-vscode-descriptionForeground cursor-default flex items-center gap-1"
+									data-testid="api-retry-in-progress">
+									<ProgressIndicator />
+									<span>{t("chat:apiRequest.retrying")}</span>
+								</p>
+							) : undefined
+						// kilocode_change end
 					}
 					return (
 						<ErrorRow

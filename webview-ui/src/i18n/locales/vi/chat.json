@@ -153,6 +153,7 @@
 		"cancelled": "Yêu cầu API đã hủy",
 		"streamingFailed": "Streaming API thất bại",
 		"rateLimitWait": "Giới hạn tốc độ",
+		"retrying": "Đang thử lại yêu cầu…",
 		"errorTitle": "Lỗi nhà cung cấp {{code}}",
 		"errorMessage": {
 			"docs": "Tài liệu",

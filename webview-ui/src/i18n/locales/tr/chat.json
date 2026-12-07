@@ -153,6 +153,7 @@
 		"cancelled": "API İsteği İptal Edildi",
 		"streamingFailed": "API Akışı Başarısız",
 		"rateLimitWait": "Hız sınırlaması",
+		"retrying": "İstek yeniden deneniyor…",
 		"errorTitle": "Sağlayıcı Hatası {{code}}",
 		"errorMessage": {
 			"docs": "Belgeler",

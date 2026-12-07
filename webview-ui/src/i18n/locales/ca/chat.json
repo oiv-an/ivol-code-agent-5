@@ -153,6 +153,7 @@
 		"cancelled": "Sol·licitud API cancel·lada",
 		"streamingFailed": "Transmissió API ha fallat",
 		"rateLimitWait": "Limitació de taxa",
+		"retrying": "Tornant a intentar…",
 		"errorTitle": "Error de proveïdor {{code}}",
 		"errorMessage": {
 			"docs": "Documentació",

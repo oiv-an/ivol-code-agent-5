@@ -153,6 +153,7 @@
 		"cancelled": "Requisição API cancelada",
 		"streamingFailed": "Streaming API falhou",
 		"rateLimitWait": "Limitação de taxa",
+		"retrying": "Tentando a solicitação novamente…",
 		"errorTitle": "Erro do provedor {{code}}",
 		"errorMessage": {
 			"docs": "Documentação",

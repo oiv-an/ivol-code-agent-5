@@ -153,6 +153,7 @@
 		"cancelled": "Zapytanie API anulowane",
 		"streamingFailed": "Strumieniowanie API nie powiodło się",
 		"rateLimitWait": "Ograniczenie szybkości",
+		"retrying": "Ponawianie żądania…",
 		"errorTitle": "Błąd dostawcy {{code}}",
 		"errorMessage": {
 			"docs": "Dokumentacja",

@@ -156,6 +156,7 @@
 		"cancelled": "Permintaan API Dibatalkan",
 		"streamingFailed": "Streaming API Gagal",
 		"rateLimitWait": "Pembatasan rate",
+		"retrying": "Mencoba ulang permintaan…",
 		"errorTitle": "Kesalahan Penyedia {{code}}",
 		"errorMessage": {
 			"docs": "Dokumentasi",

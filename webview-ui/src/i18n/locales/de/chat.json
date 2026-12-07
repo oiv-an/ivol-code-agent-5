@@ -153,6 +153,7 @@
 		"cancelled": "API-Anfrage abgebrochen",
 		"streamingFailed": "API-Streaming fehlgeschlagen",
 		"rateLimitWait": "Ratenbegrenzung",
+		"retrying": "Erneuter Versuch läuft…",
 		"errorTitle": "Anbieter-Fehler {{code}}",
 		"errorMessage": {
 			"docs": "Dokumentation",

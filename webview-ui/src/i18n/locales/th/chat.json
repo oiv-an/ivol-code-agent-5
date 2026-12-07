@@ -176,6 +176,7 @@
 		"cancelled": "ยกเลิกคำขอ API",
 		"streamingFailed": "การสตรีม API ล้มเหลว",
 		"rateLimitWait": "การจำกัดอัตรา",
+		"retrying": "กำลังลองส่งคำขออีกครั้ง…",
 		"errorTitle": "ข้อผิดพลาดผู้ให้บริการ {{code}}",
 		"errorMessage": {
 			"docs": "เอกสาร",

@@ -166,6 +166,7 @@
 		"cancelled": "API požadavek zrušen",
 		"streamingFailed": "Streamování API selhalo",
 		"rateLimitWait": "Omezení rychlosti",
+		"retrying": "Opakuji požadavek…",
 		"errorTitle": "Chyba poskytovatele {{code}}",
 		"errorMessage": {
 			"docs": "Dokumentace",

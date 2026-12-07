@@ -171,6 +171,7 @@
 		"cancelled": "تم إلغاء طلب API",
 		"streamingFailed": "فشل بث API",
 		"rateLimitWait": "تحديد معدل الطلب",
+		"retrying": "جارٍ إعادة المحاولة…",
 		"errorTitle": "خطأ API {{code}}",
 		"errorMessage": {
 			"docs": "التوثيق",

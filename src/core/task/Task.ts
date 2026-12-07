@@ -206,6 +206,9 @@ const MAX_CONTEXT_WINDOW_RETRIES = 3 // Maximum retries for context window error
 // kilocode_change start
 const MAX_CHUTES_TERMINATED_RETRY_ATTEMPTS = 2 // Allow up to 2 retries (3 total attempts) before failing fast
 const MAX_OPENAI_TRANSPORT_RETRY_ATTEMPTS = 2 // First-chunk failures: initial request plus two automatic retries.
+// A provider that rejects the request itself (HTTP 400) usually rejects an identical
+// replay too, so automatic retries stop after the same small budget and the user decides.
+const MAX_BAD_REQUEST_RETRY_ATTEMPTS = 2
 const REQUEST_CLEANUP_ABORT_REASON = Symbol("completed request cleanup")
 // kilocode_change end
 
@@ -5619,6 +5622,12 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		)
 	}
 
+	private isBadRequestError(error: unknown): boolean {
+		// Providers wrap SDK errors but preserve the HTTP status (see handleProviderError).
+		const status = (error as { status?: unknown } | null | undefined)?.status
+		return status === 400 || status === "400"
+	}
+
 	private async askToRetryApiRequest(error: unknown): Promise<boolean> {
 		this.isWaitingForFirstChunk = false
 		this.isStreaming = false
@@ -6246,9 +6255,13 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				}
 				// kilocode_change end
 				// note that this api_req_failed ask is unique in that we only present this option if the api hasn't streamed any content yet (ie it fails on the first chunk due), as it would allow them to hit a retry button. However if the api failed mid-stream, it could be in any arbitrary state where some tools may have executed, so that error is handled differently and requires cancelling the task entirely.
+				// kilocode_change: rejected requests get a bounded automatic budget, then a manual decision.
+				const isBadRequest = this.isBadRequestError(error)
 				if (
 					autoApprovalEnabled &&
-					(!this.isOpenAiRequestTransportError(error) || retryAttempt < MAX_OPENAI_TRANSPORT_RETRY_ATTEMPTS)
+					(!this.isOpenAiRequestTransportError(error) ||
+						retryAttempt < MAX_OPENAI_TRANSPORT_RETRY_ATTEMPTS) &&
+					(!isBadRequest || retryAttempt < MAX_BAD_REQUEST_RETRY_ATTEMPTS) // kilocode_change
 				) {
 					// Apply shared exponential backoff and countdown UX
 					await this.backoffAndAnnounce(retryAttempt, error)
@@ -6270,7 +6283,10 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				} else {
 					// kilocode_change start: a bounded transport failure is a genuine
 					// manual decision, never another outer-loop automatic replay.
-					if (this.isOpenAiRequestTransportError(error)) {
+					// The same applies to a provider that kept rejecting the request (HTTP 400)
+					// after its automatic retries: show Retry / Start New Task instead of
+					// leaving the chat on a stale error card.
+					if (this.isOpenAiRequestTransportError(error) || (autoApprovalEnabled && isBadRequest)) {
 						if (!(await this.askToRetryApiRequest(error))) {
 							throw new NonRetryableApiError("API request failed; automatic retries stopped")
 						}

@@ -153,6 +153,7 @@
 		"cancelled": "Requête API annulée",
 		"streamingFailed": "Échec du streaming API",
 		"rateLimitWait": "Limitation du débit",
+		"retrying": "Nouvelle tentative en cours…",
 		"errorTitle": "Erreur du fournisseur {{code}}",
 		"errorMessage": {
 			"docs": "Documentation",

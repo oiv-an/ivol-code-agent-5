@@ -153,6 +153,7 @@
 		"cancelled": "APIリクエストキャンセル",
 		"streamingFailed": "APIストリーミング失敗",
 		"rateLimitWait": "レート制限中",
+		"retrying": "リクエストを再試行中…",
 		"errorTitle": "プロバイダーエラー {{code}}",
 		"errorMessage": {
 			"docs": "ドキュメント",

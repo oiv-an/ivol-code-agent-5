@@ -171,6 +171,7 @@
 		"cancelled": "API запит скасовано",
 		"streamingFailed": "Потокова передача API не вдалася",
 		"rateLimitWait": "Обмеження швидкості",
+		"retrying": "Повторюю запит…",
 		"errorTitle": "Помилка провайдера {{code}}",
 		"errorMessage": {
 			"docs": "Документація",

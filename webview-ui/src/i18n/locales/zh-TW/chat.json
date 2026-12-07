@@ -159,6 +159,7 @@
 		"cancelled": "API 請求已取消",
 		"streamingFailed": "API 串流處理失敗",
 		"rateLimitWait": "速率限制",
+		"retrying": "正在重試請求…",
 		"errorTitle": "供應商錯誤 {{code}}",
 		"errorMessage": {
 			"docs": "說明文件",

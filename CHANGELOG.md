@@ -1,5 +1,9 @@
 # IVOL Code Agent 5
 
+## 5.17.155
+
+- Provider errors: when a provider rejects a request (HTTP 400), the plugin now retries it automatically at most twice and then offers Retry and Start New Task, instead of retrying the same request endlessly. While a retry request is running, the error card shows "Retrying the request…" so the chat no longer looks frozen.
+
 ## 5.17.154
 
 - Custom context-window settings now apply to active and reopened chats instead of reverting to an older value saved with the task's model selection.
