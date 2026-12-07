@@ -1,18 +1,18 @@
 # IVOL Code Agent 5
 
-IVOL Code Agent 5 is an AI coding agent for VS Code and JetBrains IDEs, built on the open-source upstream **v5.16.2** codebase (Kilo Code legacy, which is derived from Roo Code and Cline). The latest VS Code release is **5.17.154**; the nine separate PhpStorm, IntelliJ IDEA, PyCharm and WebStorm packages remain at **5.17.136**.
+IVOL Code Agent 5 is an AI coding agent for VS Code and JetBrains IDEs, built on the open-source upstream **v5.16.2** codebase (Kilo Code legacy, which is derived from Roo Code and Cline). The latest VS Code release is **5.17.155**; the nine separate PhpStorm, IntelliJ IDEA, PyCharm and WebStorm packages remain at **5.17.136**.
 
 This is an independent, unofficial fork. It is not affiliated with or endorsed by the original upstream authors.
 
-**Current VS Code version: 5.17.154. JetBrains packages: 5.17.136.** The full per-version history is in [CHANGELOG.md](CHANGELOG.md). This README summarizes everything that differs from upstream 5.16.2.
+**Current VS Code version: 5.17.155. JetBrains packages: 5.17.136.** The full per-version history is in [CHANGELOG.md](CHANGELOG.md). This README summarizes everything that differs from upstream 5.16.2.
 
 ## Install
 
-**[Download VS Code 5.17.154](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.154)** — VSIX and SHA-256 checksums. [JetBrains packages 5.17.136](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.136) remain available without rebuilding. [Choose your exact IDE package](DOWNLOADS.md).
+**[Download VS Code 5.17.155](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.155)** — VSIX and SHA-256 checksums. [JetBrains packages 5.17.136](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.136) remain available without rebuilding. [Choose your exact IDE package](DOWNLOADS.md).
 
 | Editor        | Packages                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| VS Code       | [Marketplace](https://marketplace.visualstudio.com/items?itemName=ivol.ivol-code-agent-5), [Open VSX](https://open-vsx.org/extension/ivol/ivol-code-agent-5), or [VSIX](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.154/ivol-code-agent-5-5.17.154.vsix)                                                                                                                     |
+| VS Code       | [Marketplace](https://marketplace.visualstudio.com/items?itemName=ivol.ivol-code-agent-5), [Open VSX](https://open-vsx.org/extension/ivol/ivol-code-agent-5), or [VSIX](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.155/ivol-code-agent-5-5.17.155.vsix)                                                                                                                     |
 | PhpStorm      | [2026.2](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-phpstorm.zip)                                                                                                                                                                                                                                                                            |
 | IntelliJ IDEA | [2026.2](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-intellij-idea.zip), [2025.3](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-intellij-idea-2025.3.zip)                                                                                                                                |
 | PyCharm       | [2025.1](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-pycharm-2025.1.zip), [2026.1](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-pycharm-2026.1.zip), [2026.2](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-pycharm-2026.2.zip)    |
@@ -63,7 +63,7 @@ Ordinary releases publish VS Code to both stores and GitHub Releases with update
 - Task history stays small: oversized first messages (for example pasted JSON) are capped in the history index, and the project index is cached. Saving, starting and stopping tasks no longer slow down every window.
 - Recursive directory scans stop at `.gitignore` exclusions, so large ignored folders cannot freeze the extension host.
 - Large files are read in resumable sections. Listing large archives does not read their contents. Checkpoint diffs no longer freeze on large or binary files.
-- OpenAI-compatible stream timeouts and cancellation are fixed. Failed automatic retries are limited and do not replay partial tool work.
+- OpenAI-compatible stream timeouts and cancellation are fixed. Failed automatic retries are limited and do not replay partial tool work. A request the provider rejects (HTTP 400) is retried automatically at most twice, then **Retry** and **Start New Task** are offered, so you can switch the model and retry without stopping the task; while a retry request runs, the error card shows that it is in progress (VS Code 5.17.155).
 - Prompt caching is always requested for OpenAI-compatible providers with a stable per-task cache key; rejected cache markers are retried later instead of being disabled for good. Gateways that double-count cached tokens no longer make the context counter jump and trigger premature compression.
 
 ### Context compression and task memory (Current Task)
