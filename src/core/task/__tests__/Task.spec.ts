@@ -545,7 +545,7 @@ describe("Cline", () => {
 
 		async function* failedTransport(): AsyncGenerator<ApiStreamChunk> {
 			yield* []
-			throw new OpenAiTransportError("UND_ERR_BODY_TIMEOUT")
+			throw new OpenAiTransportError("UND_ERR_SOCKET")
 		}
 
 		afterEach(() => {
@@ -623,6 +623,65 @@ describe("Cline", () => {
 			await expect(task.attemptApiRequest().next()).rejects.toThrow("automatic retries stopped")
 			expect(createMessage).toHaveBeenCalledTimes(3)
 			expect((task as any).isOpenAiRequestTransportError(new TypeError("terminated"))).toBe(false)
+		})
+
+		// The provider sent no response data for the whole request timeout.
+		it.each(["OPENAI_REQUEST_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"])(
+			"offers Retry right after a %s response-wait timeout without automatic replays",
+			async (code) => {
+				const task = createTransportTask()
+				const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(async function* () {
+					yield* []
+					throw new OpenAiTransportError(code)
+				})
+				task.clineMessages.push({ ts: 1, type: "say", say: "api_req_started", text: "{}" })
+				const ask = vi.spyOn(task, "ask").mockImplementation(async (type, text) => {
+					expect(type).toBe("api_req_failed")
+					expect(text).toContain(code)
+					expect(createMessage).toHaveBeenCalledTimes(1)
+					expect(JSON.parse(task.clineMessages[0].text!).cancelReason).toBe("streaming_failed")
+					return { response: "noButtonClicked" }
+				})
+				await expect(task.attemptApiRequest().next()).rejects.toThrow("automatic retries stopped")
+				expect(ask).toHaveBeenCalledTimes(1)
+				expect((task as any).backoffAndAnnounce).not.toHaveBeenCalled()
+			},
+		)
+
+		it("sends the request again when the user presses Retry after a response-wait timeout", async () => {
+			const task = createTransportTask()
+			let calls = 0
+			const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(() => {
+				calls++
+				if (calls === 1) {
+					return (async function* () {
+						yield* []
+						throw new OpenAiTransportError("OPENAI_REQUEST_TIMEOUT")
+					})()
+				}
+				return (async function* () {
+					yield { type: "text", text: "answered" } as ApiStreamChunk
+				})()
+			})
+			task.clineMessages.push({ ts: 1, type: "say", say: "api_req_started", text: "{}" })
+			const ask = vi.spyOn(task, "ask").mockResolvedValueOnce({ response: "yesButtonClicked" })
+			const first = await task.attemptApiRequest().next()
+			expect(first.value).toEqual({ type: "text", text: "answered" })
+			expect(createMessage).toHaveBeenCalledTimes(2)
+			expect(ask).toHaveBeenCalledTimes(1)
+			expect((task as any).backoffAndAnnounce).not.toHaveBeenCalled()
+		})
+
+		it("keeps automatic retries for a fast connection timeout", async () => {
+			const task = createTransportTask()
+			const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(async function* () {
+				yield* []
+				throw new OpenAiTransportError("UND_ERR_CONNECT_TIMEOUT")
+			})
+			vi.spyOn(task, "ask").mockResolvedValue({ response: "noButtonClicked" })
+			await expect(task.attemptApiRequest().next()).rejects.toThrow("automatic retries stopped")
+			expect(createMessage).toHaveBeenCalledTimes(3)
+			expect((task as any).backoffAndAnnounce).toHaveBeenCalledTimes(2)
 		})
 
 		// Provider rejected the request itself (HTTP 400): the same replay keeps failing.

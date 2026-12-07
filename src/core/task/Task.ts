@@ -84,7 +84,11 @@ import { maybeRemoveImageBlocks } from "../../api/transform/image-cleaning"
 import { VirtualQuotaFallbackHandler } from "../../api/providers/virtual-quota-fallback" // kilocode_change: Import VirtualQuotaFallbackHandler for model change notifications
 // kilocode_change start
 import { NonRetryableApiError, isNonRetryableApiError } from "../../api/providers/utils/non-retryable-api-error"
-import { OpenAiTransportError, isOpenAiTransportError } from "../../api/providers/utils/openai-transport-error"
+import {
+	OpenAiTransportError,
+	isOpenAiTransportError,
+	normalizeOpenAiTransportError, // kilocode_change
+} from "../../api/providers/utils/openai-transport-error"
 // kilocode_change end
 
 // shared
@@ -209,6 +213,13 @@ const MAX_OPENAI_TRANSPORT_RETRY_ATTEMPTS = 2 // First-chunk failures: initial r
 // A provider that rejects the request itself (HTTP 400) usually rejects an identical
 // replay too, so automatic retries stop after the same small budget and the user decides.
 const MAX_BAD_REQUEST_RETRY_ATTEMPTS = 2
+// The provider sent no response data for the whole request timeout. Replaying the
+// request automatically repeats that full wait, so the user decides at once.
+const OPENAI_RESPONSE_WAIT_TIMEOUT_CODES = new Set([
+	"OPENAI_REQUEST_TIMEOUT",
+	"UND_ERR_HEADERS_TIMEOUT",
+	"UND_ERR_BODY_TIMEOUT",
+])
 const REQUEST_CLEANUP_ABORT_REASON = Symbol("completed request cleanup")
 // kilocode_change end
 
@@ -5622,6 +5633,12 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		)
 	}
 
+	private isOpenAiResponseWaitTimeout(error: unknown): boolean {
+		if (!this.isOpenAiRequestTransportError(error)) return false
+		const code = error instanceof OpenAiTransportError ? error.code : normalizeOpenAiTransportError(error)?.code
+		return !!code && OPENAI_RESPONSE_WAIT_TIMEOUT_CODES.has(code)
+	}
+
 	private isBadRequestError(error: unknown): boolean {
 		// Providers wrap SDK errors but preserve the HTTP status (see handleProviderError).
 		const status = (error as { status?: unknown } | null | undefined)?.status
@@ -6257,10 +6274,13 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				// note that this api_req_failed ask is unique in that we only present this option if the api hasn't streamed any content yet (ie it fails on the first chunk due), as it would allow them to hit a retry button. However if the api failed mid-stream, it could be in any arbitrary state where some tools may have executed, so that error is handled differently and requires cancelling the task entirely.
 				// kilocode_change: rejected requests get a bounded automatic budget, then a manual decision.
 				const isBadRequest = this.isBadRequestError(error)
+				// kilocode_change: a full response-wait timeout is never replayed automatically.
+				const isResponseWaitTimeout = this.isOpenAiResponseWaitTimeout(error)
 				if (
 					autoApprovalEnabled &&
 					(!this.isOpenAiRequestTransportError(error) ||
 						retryAttempt < MAX_OPENAI_TRANSPORT_RETRY_ATTEMPTS) &&
+					!isResponseWaitTimeout && // kilocode_change
 					(!isBadRequest || retryAttempt < MAX_BAD_REQUEST_RETRY_ATTEMPTS) // kilocode_change
 				) {
 					// Apply shared exponential backoff and countdown UX
