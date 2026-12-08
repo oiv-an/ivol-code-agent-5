@@ -15,7 +15,7 @@ The full list of changes is in the [README on GitHub](https://github.com/oiv-an/
 - **Web search:** optional native web search that the model triggers on its own, with sources, plus a separate search window from the globe button.
 - **Long conversations:** incremental updates, a bounded live message window with history loading on scroll, a compact task history index and fast saves. Custom context-window settings apply to active and reopened chats without resetting the selected model or reasoning level.
 - **Current Task memory:** `CURRENT_TASK.md` keeps the goal, checklist and next step. Work continues after successful context compression; failures require explicit retry without discarding a verified memory update. Frozen messages stay in context.
-- **Chat:** tool and command activity shown in chat, an always-available Stop button, bounded automatic retries after provider errors with a visible retry state and a Retry button, conversation search, file attachments from anywhere on disk, a message queue that never loses input with a "Send now" button, per-task scheduled reminders, automatic shrinking of screenshots and attached images, image generation and editing through your provider, and a YOLO timer.
+- **Chat:** tool and command activity shown in chat, an always-available Stop button (also when the chat shows no other controls), bounded automatic retries after provider errors, timeouts and brief connection failures with a visible retry state and a Retry button after the third failure, conversation search, file attachments from anywhere on disk, a message queue that never loses input with a "Send now" button, per-task scheduled reminders, automatic shrinking of screenshots and attached images, image generation and editing through your provider, and a YOLO timer.
 - **Built-in chat switch:** disable the editor's own AI chat in all VS Code windows with one checkbox in IVOL settings.
 - **Global rules:** one shared instruction file for your projects, with its full path and an editor button in IVOL settings. Existing rules are not migrated automatically.
 - **Task history:** custom task names editable directly in recent tasks and history without changing the conversation, search by name or original prompt, a selected short editable draft even for very long first messages, and deletion from recent-task cards. Stored inside each project in `.ivol/` with atomic, recoverable writes and reliable checkpoint restore.
@@ -35,7 +35,7 @@ Read the [IVOL Code Agent 5 Privacy Policy](https://github.com/oiv-an/ivol-code-
 
 ## Versioning
 
-Version `5.17.155` is based on upstream `5.16.2` plus the IVOL improvements and stability fixes.
+Version `5.17.159` is based on upstream `5.16.2` plus the IVOL improvements and stability fixes.
 
 ## License and attribution
 
