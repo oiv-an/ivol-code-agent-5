@@ -2272,6 +2272,67 @@ describe("ChatView - task left without a question, request or Stop", () => {
 		expect(view.queryByText("chat:recoverTask.title")).not.toBeInTheDocument()
 	}, 15_000)
 
+	// A response broke off mid-stream: the request row is closed as failed while the
+	// extension still works towards the automatic retry.
+	it.each([false, true])(
+		"offers Stop when the extension works after a mid-stream failure (approved tool row: %s)",
+		async (withToolRow) => {
+			const view = renderChatView()
+			const taskTs = Date.now() - 60_000
+			const messages: ClineMessage[] = [
+				{ type: "say", say: "text", ts: taskTs, text: "Original task" },
+				{
+					type: "say",
+					say: "api_req_started",
+					ts: taskTs + 1,
+					text: JSON.stringify({
+						apiProtocol: "openai",
+						cancelReason: "streaming_failed",
+						streamingFailedMessage: "Provider ended the request: Request deadline exceeded",
+					}),
+				},
+				...(withToolRow
+					? [
+							{
+								type: "ask" as const,
+								ask: "tool" as const,
+								ts: taskTs + 2,
+								text: JSON.stringify({ tool: "appliedDiff", path: "a.ts", diff: "x" }),
+								partial: false,
+								isAnswered: true,
+							},
+						]
+					: []),
+				{
+					type: "say",
+					say: "api_req_retry_delayed",
+					ts: taskTs + 3,
+					text: "Request deadline exceeded\n",
+					partial: false,
+				},
+			]
+			mockPostMessage({
+				autoApprovalEnabled: true,
+				alwaysAllowWrite: true,
+				currentTaskId: "task-a",
+				currentTaskItem: { id: "task-a", ts: taskTs, task: "Original task" } as any,
+				clineMessages: messages,
+			})
+			await waitFor(() => expect(checkSent()).toBe(true), waitForFirstCheck)
+			expect(view.queryByText("chat:cancel.title")).not.toBeInTheDocument()
+
+			window.postMessage(
+				{ type: "taskActivity", taskActivity: { taskId: "task-a", stalled: false, working: true } },
+				"*",
+			)
+			await waitFor(() => expect(view.getByText("chat:cancel.title")).toBeEnabled())
+			expect(view.queryByText("chat:recoverTask.title")).not.toBeInTheDocument()
+			fireEvent.click(view.getByText("chat:cancel.title"))
+			expect(vscode.postMessage).toHaveBeenCalledWith({ type: "cancelTask" })
+		},
+		15_000,
+	)
+
 	it("does not check a task that waits for the user's answer", async () => {
 		const view = renderChatView()
 		const taskTs = Date.now() - 60_000

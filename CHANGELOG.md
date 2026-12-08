@@ -1,5 +1,10 @@
 # IVOL Code Agent 5
 
+## 5.17.159
+
+- Provider timeouts are retried automatically again: a request that got no response is repeated up to twice, and Retry and Start New Task appear only after the third failure in a row.
+- Stop now appears when the plugin keeps working while the chat shows no buttons, for example while it prepares the automatic retry after a response broke off midway.
+
 ## 5.17.158
 
 - A brief failure to connect to the provider (about 10 seconds) is retried automatically again, up to twice, instead of stopping the chat with a Retry button as if the provider had been silent for the whole request timeout.

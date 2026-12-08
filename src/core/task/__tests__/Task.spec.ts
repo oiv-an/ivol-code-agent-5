@@ -640,7 +640,7 @@ describe("Cline", () => {
 
 		// The provider sent no response data for the whole request timeout.
 		it.each(["OPENAI_REQUEST_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"])(
-			"offers Retry right after a %s response-wait timeout without automatic replays",
+			"retries a %s response-wait timeout automatically and offers Retry only after the third failure",
 			async (code) => {
 				const task = createTransportTask()
 				const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(async function* () {
@@ -651,18 +651,18 @@ describe("Cline", () => {
 				const ask = vi.spyOn(task, "ask").mockImplementation(async (type, text) => {
 					expect(type).toBe("api_req_failed")
 					expect(text).toContain(code)
-					expect(createMessage).toHaveBeenCalledTimes(1)
+					expect(createMessage).toHaveBeenCalledTimes(3)
 					expect(JSON.parse(task.clineMessages[0].text!).cancelReason).toBe("streaming_failed")
 					return { response: "noButtonClicked" }
 				})
 				await expect(task.attemptApiRequest().next()).rejects.toThrow("automatic retries stopped")
 				expect(ask).toHaveBeenCalledTimes(1)
-				expect((task as any).backoffAndAnnounce).not.toHaveBeenCalled()
+				expect((task as any).backoffAndAnnounce).toHaveBeenCalledTimes(2)
 			},
 		)
 
 		it("hands Retry after a response-wait timeout to the request loop and keeps the failed row", async () => {
-			const task = createTransportTask()
+			const task = createTransportTask(false)
 			const createMessage = vi.spyOn(task.api, "createMessage").mockImplementation(async function* () {
 				yield* []
 				throw new OpenAiTransportError("OPENAI_REQUEST_TIMEOUT")
@@ -679,7 +679,7 @@ describe("Cline", () => {
 		})
 
 		it("runs the retried request as a new ordinary request after a response-wait timeout", async () => {
-			const task = createTransportTask()
+			const task = createTransportTask(false)
 			vi.spyOn(assistantPresentation, "presentAssistantMessage").mockImplementation(async () => {
 				task.userMessageContentReady = true
 			})
@@ -733,6 +733,18 @@ describe("Cline", () => {
 				;(task as any)[field] = previous
 			}
 			expect(task.isStalledWithoutPrompt()).toBe(true)
+		})
+
+		it("reports a working task only while the loop runs with no question pending", () => {
+			const task = createTransportTask()
+			expect(task.isWorkingWithoutPrompt()).toBe(false)
+			;(task as any).ordinaryRequestLoopActive = true
+			expect(task.isWorkingWithoutPrompt()).toBe(true)
+			;(task as any).remotePendingAsk = { ts: 1, invocation: Symbol("ask") }
+			expect(task.isWorkingWithoutPrompt()).toBe(false)
+			;(task as any).remotePendingAsk = undefined
+			task.abort = true
+			expect(task.isWorkingWithoutPrompt()).toBe(false)
 		})
 
 		it("keeps automatic retries for a fast connection timeout", async () => {

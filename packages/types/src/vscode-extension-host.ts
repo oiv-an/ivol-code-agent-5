@@ -285,7 +285,7 @@ export interface ExtensionMessage {
 	telegramState?: TelegramState // kilocode_change
 	telegramSettingsSaved?: boolean // kilocode_change
 	telegramRequestId?: string // kilocode_change
-	taskActivity?: { taskId: string; stalled: boolean } // kilocode_change
+	taskActivity?: { taskId: string; stalled: boolean; working?: boolean } // kilocode_change
 	type:
 		| "advisorState" // kilocode_change
 		| "telegramState" // kilocode_change

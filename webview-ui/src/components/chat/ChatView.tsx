@@ -853,6 +853,8 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 	// kilocode_change start: a chat left with no question, no request and no Stop asks the
 	// extension whether the task is really stalled; only then it offers to reopen the task.
 	const [stalledTaskOffer, setStalledTaskOffer] = useState(false)
+	// The extension works with no question pending while this chat shows no controls.
+	const [workingTaskStop, setWorkingTaskStop] = useState(false)
 	const chatWithoutControls =
 		!!task &&
 		!!currentTaskItem?.id &&
@@ -867,6 +869,7 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 	const stalledCheckTaskId = chatWithoutControls ? currentTaskItem?.id : undefined
 	useEffect(() => {
 		setStalledTaskOffer(false)
+		setWorkingTaskStop(false)
 		if (!stalledCheckTaskId) return
 		const check = () => vscode.postMessage({ type: "checkTaskActivity", text: stalledCheckTaskId })
 		const first = setTimeout(check, STALLED_TASK_FIRST_CHECK_MS)
@@ -877,6 +880,7 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 		}
 	}, [stalledCheckTaskId, messages.length, lastMessage?.ts])
 	const showRecoverTask = stalledTaskOffer && chatWithoutControls
+	const showWorkingTaskStop = workingTaskStop && chatWithoutControls && !showRecoverTask
 	// kilocode_change end
 
 	const markFollowUpAsAnswered = useCallback(() => {
@@ -1294,6 +1298,7 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 				case "taskActivity":
 					if (message.taskActivity && message.taskActivity.taskId === currentTaskIdRef.current) {
 						setStalledTaskOffer(message.taskActivity.stalled)
+						setWorkingTaskStop(message.taskActivity.working === true)
 					}
 					break
 				// kilocode_change end
@@ -1978,7 +1983,12 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 	}
 
 	const areButtonsVisible =
-		showScrollToBottom || primaryButtonText || secondaryButtonText || isStreaming || showRecoverTask // kilocode_change
+		showScrollToBottom ||
+		primaryButtonText ||
+		secondaryButtonText ||
+		isStreaming ||
+		showRecoverTask ||
+		showWorkingTaskStop // kilocode_change
 
 	return (
 		<div
@@ -2254,7 +2264,10 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 							className={`flex h-9 items-center mb-1 px-[15px] ${
 								showScrollToBottom
 									? "opacity-100"
-									: enableButtons || (isStreaming && !didClickCancel) || showRecoverTask // kilocode_change
+									: enableButtons ||
+										  (isStreaming && !didClickCancel) ||
+										  showRecoverTask ||
+										  (showWorkingTaskStop && !didClickCancel) // kilocode_change
 										? "opacity-100"
 										: "opacity-50"
 							}`}>
@@ -2288,6 +2301,21 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 													setStalledTaskOffer(false)
 												}}>
 												{t("chat:recoverTask.title")}
+											</Button>
+										</StandardTooltip>
+									)}
+									{/* Stop for a task that works while the chat shows no question and no request */}
+									{showWorkingTaskStop && (
+										<StandardTooltip content={t("chat:cancel.tooltip")}>
+											<Button
+												className="flex-[2] ml-0"
+												disabled={didClickCancel}
+												onClick={() => {
+													userRespondedRef.current = true
+													vscode.postMessage({ type: "cancelTask" })
+													setDidClickCancel(true)
+												}}>
+												{t("chat:cancel.title")}
 											</Button>
 										</StandardTooltip>
 									)}

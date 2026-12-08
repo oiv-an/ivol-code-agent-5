@@ -352,6 +352,8 @@ describe("ClineProvider flicker-free cancel", () => {
 		beforeEach(() => {
 			;(provider as any).clineStack = [mockTask1]
 			provider.postMessageToWebview = vi.fn().mockResolvedValue(undefined)
+			mockTask1.isStalledWithoutPrompt = vi.fn().mockReturnValue(false)
+			mockTask1.isWorkingWithoutPrompt = vi.fn().mockReturnValue(false)
 		})
 
 		it("reports whether the current task is stalled", async () => {
@@ -359,7 +361,16 @@ describe("ClineProvider flicker-free cancel", () => {
 			await provider.postTaskActivity("task-1")
 			expect(provider.postMessageToWebview).toHaveBeenCalledWith({
 				type: "taskActivity",
-				taskActivity: { taskId: "task-1", stalled: true },
+				taskActivity: { taskId: "task-1", stalled: true, working: false },
+			})
+		})
+
+		it("reports a task that works with no question pending", async () => {
+			mockTask1.isWorkingWithoutPrompt = vi.fn().mockReturnValue(true)
+			await provider.postTaskActivity("task-1")
+			expect(provider.postMessageToWebview).toHaveBeenCalledWith({
+				type: "taskActivity",
+				taskActivity: { taskId: "task-1", stalled: false, working: true },
 			})
 		})
 
@@ -377,7 +388,7 @@ describe("ClineProvider flicker-free cancel", () => {
 			expect(reopen).not.toHaveBeenCalled()
 			expect(provider.postMessageToWebview).toHaveBeenCalledWith({
 				type: "taskActivity",
-				taskActivity: { taskId: "task-1", stalled: false },
+				taskActivity: { taskId: "task-1", stalled: false, working: false },
 			})
 		})
 

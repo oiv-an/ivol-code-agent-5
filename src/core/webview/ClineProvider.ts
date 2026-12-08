@@ -3653,13 +3653,17 @@ export class ClineProvider
 	}
 
 	// kilocode_change start: recovery for a task left with no question, no request and no Stop.
-	/** Tells the webview whether the current task is stalled (see Task.isStalledWithoutPrompt). */
+	/** Tells the webview whether the current task is stalled or working with no question pending. */
 	public async postTaskActivity(taskId?: string): Promise<void> {
 		const task = this.getCurrentTask()
 		if (!task || (taskId && task.taskId !== taskId)) return
 		await this.postMessageToWebview({
 			type: "taskActivity",
-			taskActivity: { taskId: task.taskId, stalled: task.isStalledWithoutPrompt() },
+			taskActivity: {
+				taskId: task.taskId,
+				stalled: task.isStalledWithoutPrompt(),
+				working: task.isWorkingWithoutPrompt(),
+			},
 		})
 	}
 
