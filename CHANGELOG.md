@@ -1,5 +1,9 @@
 # IVOL Code Agent 5
 
+## 5.17.158
+
+- A brief failure to connect to the provider (about 10 seconds) is retried automatically again, up to twice, instead of stopping the chat with a Retry button as if the provider had been silent for the whole request timeout.
+
 ## 5.17.157
 
 - Retry after a failed request now starts a new request with its own row and the usual Stop and Resume, instead of silently replaying the failed one; pressing Stop right after Retry no longer leaves the chat without any buttons. If a task still ends up with no question, no running request and no Stop, a Continue button appears and reopens the task from its saved history.

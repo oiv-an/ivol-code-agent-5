@@ -20,6 +20,31 @@ class RequestTimeoutDispatcher extends Dispatcher {
 	}
 }
 
+const CONNECT_TIMEOUT_CODE = "UND_ERR_CONNECT_TIMEOUT"
+
+function hasConnectTimeout(error: unknown): boolean {
+	const seen = new Set<unknown>()
+	while (error && typeof error === "object" && !seen.has(error) && seen.size < 8) {
+		if ((error as { code?: unknown }).code === CONNECT_TIMEOUT_CODE) return true
+		seen.add(error)
+		error = (error as { cause?: unknown }).cause
+	}
+	return false
+}
+
+/**
+ * The OpenAI SDK turns any fetch failure whose text (or whose direct cause's text)
+ * mentions a timeout into a cause-less APIConnectionTimeoutError. A failed TCP/TLS
+ * handshake (about 10 s) then looks like a provider that stayed silent for the whole
+ * request timeout. One neutral wrapper keeps the original error and its code reachable.
+ */
+function preserveConnectTimeout(error: unknown): unknown {
+	if (!hasConnectTimeout(error)) return error
+	return Object.assign(new TypeError("fetch failed: provider connection was not established", { cause: error }), {
+		code: CONNECT_TIMEOUT_CODE,
+	})
+}
+
 /**
  * Node's fetch has its own body-idle timeout, independent of the SDK's timer
  * (which ends at response headers). Align both waits with the user's setting.
@@ -37,6 +62,8 @@ export function createOpenAiFetch(timeoutMs?: number): typeof globalThis.fetch {
 			requestInit?.dispatcher ?? getGlobalDispatcher(),
 			effectiveTimeout,
 		)
-		return globalThis.fetch(input, { ...init, dispatcher } as RequestInit)
+		return globalThis.fetch(input, { ...init, dispatcher } as RequestInit).catch((error: unknown) => {
+			throw preserveConnectTimeout(error)
+		})
 	}
 }

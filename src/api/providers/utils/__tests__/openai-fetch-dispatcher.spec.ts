@@ -1,6 +1,8 @@
 // kilocode_change - new file
-import { Dispatcher, getGlobalDispatcher } from "undici"
+import OpenAI from "openai"
+import { Dispatcher, errors, getGlobalDispatcher } from "undici"
 import { createOpenAiFetch } from "../openai-fetch"
+import { normalizeOpenAiTransportError } from "../openai-transport-error"
 
 describe("OpenAI request-specific dispatcher", () => {
 	afterEach(() => vi.restoreAllMocks())
@@ -65,5 +67,37 @@ describe("OpenAI request-specific dispatcher", () => {
 			handler,
 		)
 		expect(getGlobalDispatcher()).toBe(globalDispatcher)
+	})
+
+	it("keeps a connect timeout distinguishable from a response-wait timeout through the OpenAI SDK", async () => {
+		// Exactly what undici's fetch rejects with when the TCP/TLS handshake is not completed in time.
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+			throw Object.assign(new TypeError("fetch failed"), {
+				cause: new errors.ConnectTimeoutError(
+					"Connect Timeout Error (attempted address: example.invalid:443, timeout: 10000ms)",
+				),
+			})
+		})
+		const client = new OpenAI({
+			apiKey: "fixture-only",
+			baseURL: "https://example.invalid/v1",
+			maxRetries: 0,
+			fetch: createOpenAiFetch(),
+		})
+
+		const failure = await client.chat.completions
+			.create({ model: "fixture", messages: [{ role: "user", content: "fixture" }] })
+			.catch((error: unknown) => error)
+
+		expect(normalizeOpenAiTransportError(failure)?.code).toBe("UND_ERR_CONNECT_TIMEOUT")
+	})
+
+	it("leaves other fetch failures untouched", async () => {
+		const failure = Object.assign(new TypeError("fetch failed"), {
+			cause: Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }),
+		})
+		vi.spyOn(globalThis, "fetch").mockRejectedValue(failure)
+
+		await expect(createOpenAiFetch()("https://example.invalid")).rejects.toBe(failure)
 	})
 })
