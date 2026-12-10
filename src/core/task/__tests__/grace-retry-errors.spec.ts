@@ -429,6 +429,70 @@ describe("Grace Retry Error Handling", () => {
 		})
 	})
 
+	// kilocode_change start
+	describe("Output token limit truncation", () => {
+		const createTask = () =>
+			new Task({
+				context: mockExtensionContext,
+				provider: mockProvider,
+				apiConfiguration: mockApiConfig,
+				task: "test task",
+				startTask: false,
+			}) as any
+
+		it("detects truncation by stop reason, nearly exhausted output budget or provider error", () => {
+			const task = createTask()
+			task.api = { getModel: () => ({ id: "m", info: {} }), contextManagementMaxOutputTokens: 64000 }
+
+			expect(task.isOutputLimitTruncation(true, 0)).toBe(true)
+			expect(task.isOutputLimitTruncation(false, 64000)).toBe(true)
+			expect(task.isOutputLimitTruncation(false, 60800)).toBe(true)
+			expect(task.isOutputLimitTruncation(false, 30000)).toBe(false)
+			expect(
+				task.isOutputLimitTruncation(
+					false,
+					0,
+					new Error("Provider ended the request: CLI stream ended before a complete model message"),
+				),
+			).toBe(true)
+			expect(task.isOutputLimitTruncation(false, 0, new Error("socket hang up"))).toBe(false)
+		})
+
+		it("asks the model to work in smaller steps instead of replaying, then stops on a second truncation", async () => {
+			const task = createTask()
+			const history: any[] = [{ role: "user", content: [{ type: "text", text: "rewrite workshop.js" }] }]
+			task.apiConversationHistory = history
+			task.addToApiConversationHistory = vi.fn(async (message: any) => {
+				history.push(message)
+			})
+			const saySpy = vi.spyOn(task, "say").mockResolvedValue(undefined)
+			const askRetry = vi.spyOn(task, "askToRetryApiRequest").mockResolvedValue(false)
+
+			const next = await task.handleOutputLimitTruncation()
+
+			expect(history.at(-1)).toEqual({
+				role: "assistant",
+				content: [{ type: "text", text: "[Response truncated: output limit reached]" }],
+			})
+			expect(next.userContent).toHaveLength(1)
+			expect(next.userContent[0].text).toContain("hit the output token limit")
+			expect(next.userContent[0].text).toContain("apply_diff")
+			expect(next.userContent[0].text).not.toContain("rewrite workshop.js")
+			expect(next.retryAttempt).toBe(0)
+			expect(saySpy).toHaveBeenCalledWith("error", expect.stringContaining("output token limit"))
+			expect(askRetry).not.toHaveBeenCalled()
+
+			// The hint request was sent and was truncated again.
+			history.push({ role: "user", content: next.userContent })
+			const second = await task.handleOutputLimitTruncation()
+
+			expect(askRetry).toHaveBeenCalledTimes(1)
+			expect(second).toBeUndefined()
+			expect(history.filter((m) => m.role === "assistant")).toHaveLength(2)
+		})
+	})
+	// kilocode_change end
+
 	describe("Parallel with noToolsUsed error handling", () => {
 		it("should have separate counters for noToolsUsed and noAssistantMessages", () => {
 			const task = new Task({

@@ -1,5 +1,9 @@
 # IVOL Code Agent 5
 
+## 5.17.162
+
+- When a response runs out of output tokens (for example while writing a huge file in one go), the same request is no longer repeated at full cost. The model is told to continue in smaller steps: small edits instead of rewriting whole files, and big new files in parts. If it hits the limit again, the task stops with a Retry button. The system prompt also asks models not to write files over ~300 lines in one call.
+
 ## 5.17.161
 
 - Messages sent while the chat is busy or hung are no longer lost: they are saved with the task, survive Reload Window or reopening the window, and are delivered automatically when the task continues. A task that stopped with unsent messages now resumes on its own to deliver them.

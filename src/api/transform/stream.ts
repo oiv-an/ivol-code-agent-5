@@ -16,6 +16,19 @@ export type ApiStreamChunk =
 	| ApiStreamToolCallEndChunk
 	| ApiStreamToolCallPartialChunk
 	| ApiStreamError
+	| ApiStreamStopChunk // kilocode_change
+
+// kilocode_change start
+/**
+ * Why the model stopped generating. Only emitted for reasons the task loop acts on:
+ * "length" means the response hit the output token limit (OpenAI finish_reason "length",
+ * Anthropic stop_reason "max_tokens") and is therefore incomplete.
+ */
+export interface ApiStreamStopChunk {
+	type: "stop"
+	reason: "length"
+}
+// kilocode_change end
 
 export interface ApiStreamError {
 	type: "error"

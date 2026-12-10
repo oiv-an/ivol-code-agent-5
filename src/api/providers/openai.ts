@@ -391,6 +391,8 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 
 				yield* this.processToolCalls(delta, finishReason, activeToolCallIds)
 
+				if (finishReason === "length") yield { type: "stop", reason: "length" } // kilocode_change
+
 				if (chunk.usage) {
 					lastUsage = chunk.usage
 				}
@@ -813,6 +815,8 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 
 				yield* this.processToolCalls(delta, finishReason, activeToolCallIds)
 			}
+
+			if (finishReason === "length") yield { type: "stop", reason: "length" } // kilocode_change
 
 			if (chunk.usage) {
 				yield {

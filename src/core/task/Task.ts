@@ -210,6 +210,17 @@ const MAX_OPENAI_TRANSPORT_RETRY_ATTEMPTS = 2 // First-chunk failures: initial r
 // A provider that rejects the request itself (HTTP 400) usually rejects an identical
 // replay too, so automatic retries stop after the same small budget and the user decides.
 const MAX_BAD_REQUEST_RETRY_ATTEMPTS = 2
+// A response that used (almost) the whole output budget, or a stream the provider ended
+// before the model message was complete, was cut by the output token limit.
+const OUTPUT_LIMIT_TRUNCATION_RATIO = 0.95
+const OUTPUT_LIMIT_ERROR_PATTERN = /complete model message|max_tokens/i
+const OUTPUT_LIMIT_TRUNCATED_ASSISTANT_TEXT = "[Response truncated: output limit reached]"
+const OUTPUT_LIMIT_TRUNCATION_HINT =
+	"Your previous response hit the output token limit before finishing (no tool call was completed). Do not rewrite whole files. Edit existing files with apply_diff in small hunks; create large new files in parts of ≤300 lines (write_to_file first part, then append/insert). Keep reasoning short and act."
+const OUTPUT_LIMIT_TRUNCATION_NOTICE =
+	"The response hit the output token limit before finishing. The request is not repeated as is: the model was asked to continue in smaller steps."
+const OUTPUT_LIMIT_REPEATED_ERROR =
+	"The model hit the output token limit twice in a row. Retry to let it continue in smaller steps, or change the task (for example, ask for smaller edits)."
 const REQUEST_CLEANUP_ABORT_REASON = Symbol("completed request cleanup")
 /**
  * The user pressed Retry after a failed request. The ordinary request loop starts a fresh
@@ -522,6 +533,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 	consecutiveMistakeCountForEditFile: Map<string, number> = new Map()
 	consecutiveNoToolUseCount: number = 0
 	consecutiveNoAssistantMessagesCount: number = 0
+	consecutiveOutputLimitTruncations: number = 0 // kilocode_change
 	toolUsage: ToolUsage = {}
 	// kilocode_change start: lazy MCP — servers whose tool schemas are sent (append-only)
 	loadedMcpServers: Set<string> = new Set()
@@ -3506,6 +3518,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		// Reset consecutive error counters on abort (manual intervention)
 		this.consecutiveNoToolUseCount = 0
 		this.consecutiveNoAssistantMessagesCount = 0
+		this.consecutiveOutputLimitTruncations = 0 // kilocode_change
 
 		// Force final token usage update before abort event
 		this.emitFinalTokenUsageUpdate()
@@ -3999,6 +4012,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				let inputTokens = 0
 				let outputTokens = 0
 				let totalCost: number | undefined
+				let stoppedByMaxTokens = false // kilocode_change
 
 				// kilocode_change start
 				let inferenceProvider: string | undefined
@@ -4237,6 +4251,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 								await this.say("reasoning", formattedReasoning, undefined, true)
 								break
 							}
+							// kilocode_change start
+							case "stop":
+								if (chunk.reason === "length") stoppedByMaxTokens = true
+								break
+							// kilocode_change end
 							case "usage":
 								inputTokens += chunk.inputTokens
 								outputTokens += chunk.outputTokens
@@ -4880,6 +4899,15 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 							// User cancelled - abort the entire task
 							this.abortReason = cancelReason
 							await this.abortTask()
+							// kilocode_change start: a response cut by the output limit is not replayed as is
+						} else if (this.isOutputLimitTruncation(stoppedByMaxTokens, outputTokens, error)) {
+							const nextItem = await this.handleOutputLimitTruncation()
+							if (nextItem) {
+								stack.push(nextItem)
+								continue
+							}
+							return false
+							// kilocode_change end
 						} else {
 							// Stream failed - log the error and retry with the same content
 							// The existing rate limiting will prevent rapid retries
@@ -5012,6 +5040,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				if (hasTextContent || hasToolUses) {
 					// Reset counter when we get a successful response with content
 					this.consecutiveNoAssistantMessagesCount = 0
+					this.consecutiveOutputLimitTruncations = 0 // kilocode_change
 					// Display grounding sources to the user if they exist
 					if (pendingGroundingSources.length > 0) {
 						const citationLinks = pendingGroundingSources.map((source, i) => `[${i + 1}](${source.url})`)
@@ -5224,6 +5253,16 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 						continue
 					}
 					TelemetryService.instance.captureEvent(TelemetryEventName.NO_ASSISTANT_MESSAGES)
+					// A response that spent the whole output budget (e.g. one huge tool call)
+					// fails the same way when replayed; tell the model to work in smaller steps.
+					if (this.isOutputLimitTruncation(stoppedByMaxTokens, outputTokens)) {
+						const nextItem = await this.handleOutputLimitTruncation()
+						if (nextItem) {
+							stack.push(nextItem)
+							continue
+						}
+						return false
+					}
 					// kilocode_change end
 					// Increment consecutive no-assistant-messages counter
 					this.consecutiveNoAssistantMessagesCount++
@@ -5693,6 +5732,68 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		const status = (error as { status?: unknown } | null | undefined)?.status
 		return status === 400 || status === "400"
 	}
+
+	// kilocode_change start
+	private isOutputLimitTruncation(stoppedByMaxTokens: boolean, outputTokens: number, error?: unknown): boolean {
+		if (stoppedByMaxTokens) return true
+		if (error !== undefined) {
+			const message = error instanceof Error ? error.message : typeof error === "string" ? error : ""
+			if (OUTPUT_LIMIT_ERROR_PATTERN.test(message || "")) return true
+		}
+		if (outputTokens <= 0) return false
+		try {
+			const model = this.api.getModel()
+			const maxTokens =
+				this.api.contextManagementMaxOutputTokens ??
+				getModelMaxOutputTokens({ modelId: model.id, model: model.info, settings: this.apiConfiguration })
+			return !!maxTokens && maxTokens > 0 && outputTokens >= maxTokens * OUTPUT_LIMIT_TRUNCATION_RATIO
+		} catch (error) {
+			console.error(`[Task#${this.taskId}.${this.instanceId}] Could not resolve max output tokens:`, error)
+			return false
+		}
+	}
+
+	/**
+	 * The last response was cut off by the output token limit before any tool call completed.
+	 * Replaying the same request makes the model repeat the same oversized attempt, so record
+	 * the truncation and ask the model to work in smaller steps. A second consecutive truncation
+	 * stops and lets the user decide. Returns the next stack item, or undefined to stop.
+	 */
+	private async handleOutputLimitTruncation(): Promise<
+		| { userContent: Anthropic.Messages.ContentBlockParam[]; includeFileDetails: boolean; retryAttempt: number }
+		| undefined
+	> {
+		this.consecutiveOutputLimitTruncations++
+		console.warn(
+			`[Task#${this.taskId}.${this.instanceId}] Response hit the output token limit (${this.consecutiveOutputLimitTruncations} in a row)`,
+		)
+
+		// The user message of the failed request is already in history; keep roles alternating.
+		if (this.apiConversationHistory.at(-1)?.role === "user") {
+			await this.addToApiConversationHistory({
+				role: "assistant",
+				content: [{ type: "text", text: OUTPUT_LIMIT_TRUNCATED_ASSISTANT_TEXT }],
+			})
+		}
+
+		const nextItem = {
+			userContent: [{ type: "text" as const, text: OUTPUT_LIMIT_TRUNCATION_HINT }],
+			includeFileDetails: false,
+			retryAttempt: 0,
+		}
+
+		if (this.consecutiveOutputLimitTruncations < 2) {
+			await this.say("error", OUTPUT_LIMIT_TRUNCATION_NOTICE)
+			return nextItem
+		}
+
+		if (await this.askToRetryApiRequest(new Error(OUTPUT_LIMIT_REPEATED_ERROR))) {
+			this.consecutiveOutputLimitTruncations = 0
+			return nextItem
+		}
+		return undefined
+	}
+	// kilocode_change end
 
 	private async askToRetryApiRequest(error: unknown): Promise<boolean> {
 		this.isWaitingForFirstChunk = false

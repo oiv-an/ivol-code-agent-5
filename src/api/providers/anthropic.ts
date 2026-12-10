@@ -302,6 +302,7 @@ export class AnthropicHandler extends BaseProvider implements SingleCompletionHa
 						inputTokens: 0,
 						outputTokens: chunk.usage.output_tokens || 0,
 					}
+					if (chunk.delta?.stop_reason === "max_tokens") yield { type: "stop", reason: "length" } // kilocode_change
 
 					break
 				case "message_stop":
