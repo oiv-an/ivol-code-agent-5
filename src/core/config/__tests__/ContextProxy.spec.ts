@@ -121,10 +121,11 @@ describe("ContextProxy", () => {
 				activeModelPreset: "min",
 				openAiCustomModelInfo: {
 					contextWindow: 400_000,
-					maxTokens: 32_000,
 					reasoningEffort: "low",
 				},
 			})
+			// kilocode_change: the profile has no saved output limit, so the stale 32K is dropped
+			expect(restored.openAiCustomModelInfo?.maxTokens).toBeUndefined()
 			expect(selection.openAiCustomModelInfo?.contextWindow).toBe(256_000)
 			expect(profile.openAiModelId).toBe("default-model")
 			expect(profile.reasoningEffort).toBe("high")
@@ -137,6 +138,36 @@ describe("ContextProxy", () => {
 			)
 		},
 	)
+	// kilocode_change start
+	it.each(["openai", "openai-responses"] as const)(
+		"uses the saved %s max output tokens instead of a stale task snapshot",
+		(apiProvider) => {
+			const profile: ProviderSettings = {
+				apiProvider,
+				openAiModelId: "default-model",
+				modelMaxTokens: 64_000,
+				includeMaxTokens: true,
+				openAiCustomModelInfo: { contextWindow: 400_000, maxTokens: 64_000, supportsPromptCache: true },
+			}
+			const selection = pickModelSelection({
+				apiProvider,
+				openAiModelId: "task-model",
+				modelMaxTokens: 128_000,
+				includeMaxTokens: false,
+				openAiCustomModelInfo: { contextWindow: 256_000, maxTokens: 128_000, supportsPromptCache: true },
+			})
+			const restored = applyModelSelection(profile, selection)
+			expect(restored).toMatchObject({
+				openAiModelId: "task-model",
+				modelMaxTokens: 64_000,
+				includeMaxTokens: true,
+				openAiCustomModelInfo: { contextWindow: 400_000, maxTokens: 64_000 },
+			})
+			const unset = applyModelSelection({ ...profile, modelMaxTokens: undefined }, selection)
+			expect(unset.modelMaxTokens).toBeUndefined()
+		},
+	)
+	// kilocode_change end
 	it("applies the Agent Manager model and reasoning choice to a copy of the profile", () => {
 		const profile: ProviderSettings = {
 			apiProvider: "openai",

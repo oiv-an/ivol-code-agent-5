@@ -22,16 +22,24 @@ export function applyModelSelection<T extends ProviderSettings>(settings: T, sel
 	const result = { ...settings }
 	for (const key of taskModelSelectionKeys) delete result[key]
 	const restored = { ...result, ...structuredClone(parsed) }
+	// kilocode_change start: output-token limits are edited only in Settings, so the saved
+	// profile always wins over an older task snapshot (active, reopened and new chats alike).
+	for (const key of ["modelMaxTokens", "includeMaxTokens"] as const) {
+		if (settings[key] === undefined) delete restored[key]
+		else (restored as ProviderSettings)[key] = settings[key] as never
+	}
+	// kilocode_change end
 	// The editable context window belongs to the profile, not the footer's model choice.
 	// Old task snapshots must not undo a Settings save, including when reopening a task.
-	if (
-		(settings.apiProvider === "openai" || settings.apiProvider === "openai-responses") &&
-		settings.openAiCustomModelInfo?.contextWindow !== undefined
-	) {
-		restored.openAiCustomModelInfo = {
-			...(restored.openAiCustomModelInfo ?? openAiModelInfoSaneDefaults),
-			contextWindow: settings.openAiCustomModelInfo.contextWindow,
-		}
+	const savedInfo = settings.openAiCustomModelInfo // kilocode_change
+	if ((settings.apiProvider === "openai" || settings.apiProvider === "openai-responses") && savedInfo) {
+		// kilocode_change start: the max output tokens field follows the same rule
+		const info = { ...(restored.openAiCustomModelInfo ?? openAiModelInfoSaneDefaults) }
+		if (savedInfo.contextWindow !== undefined) info.contextWindow = savedInfo.contextWindow
+		if (savedInfo.maxTokens === undefined || savedInfo.maxTokens === null) delete info.maxTokens
+		else info.maxTokens = savedInfo.maxTokens
+		restored.openAiCustomModelInfo = info
+		// kilocode_change end
 	}
 	return restored
 }

@@ -1,5 +1,9 @@
 # IVOL Code Agent 5
 
+## 5.17.160
+
+- The maximum output tokens saved in Settings now apply everywhere: in the open chat, in chats reopened from history and in new chats. Older chats no longer keep their previous limit.
+
 ## 5.17.159
 
 - Provider timeouts are retried automatically again: a request that got no response is repeated up to twice, and Retry and Start New Task appear only after the third failure in a row.
