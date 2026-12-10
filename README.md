@@ -47,7 +47,7 @@ Ordinary releases publish VS Code to both stores and GitHub Releases with update
 - Each conversation keeps its own model, reasoning level and preset. Switching in one window or project no longer changes other windows. The mode and provider profile buttons in the chat bottom bar are remembered separately for each project. Changing the mode keeps the project's current profile, model and preset. New tasks use configured MAX, or provider defaults when MAX is not configured.
 - The model selected on the home screen is used for the first message of a new task. The model selector stays available during every task operation.
 - ChatGPT Plus/Pro models come only from the signed-in OpenAI account (no built-in list); the catalog reloads right after sign-in, with a 370k context limit and prompt caching kept on.
-- OpenAI-compatible requests send an explicit output limit (64,000-token fallback), which prevents silently truncated answers.
+- OpenAI-compatible requests send an explicit output limit (64,000-token fallback), which prevents silently truncated answers. The maximum output tokens and context window saved in Settings belong to the profile and apply at once to the open chat, chats reopened from history and new chats; a conversation's own model choice never keeps an older limit (VS Code 5.17.160).
 - Supported prompt caching is enabled, with stable per-task cache affinity.
 
 ### Web search
