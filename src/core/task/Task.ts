@@ -144,6 +144,7 @@ import {
 	saveTaskMessages,
 	taskMetadata,
 } from "../task-persistence"
+import { saveQueuedMessages } from "../task-persistence/queuedMessages" // kilocode_change
 import { getTaskDirectoryPath } from "../../utils/storage"
 import { resolveProjectTaskDirectory } from "../../services/kilocode/project-task-storage" // kilocode_change
 import { getEnvironmentDetails } from "../environment/getEnvironmentDetails"
@@ -808,6 +809,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			void this.postCurrentTaskStateToWebview().catch((error) => {
 				console.warn("Failed to post current task state:", error)
 			})
+			this.persistQueuedMessages()
 			// kilocode_change end
 		}
 
@@ -6684,6 +6686,28 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 	public get queuedMessages(): QueuedMessage[] {
 		return this.stoppedQueuedMessages ?? this.messageQueueService.messages // kilocode_change
 	}
+
+	// kilocode_change start: queued input survives a hung window, Reload Window or a closed panel.
+	private queuedMessagesWrite: Promise<void> = Promise.resolve()
+
+	/** Writes the current queue to the task directory; writes are serialized so the last state wins. */
+	private persistQueuedMessages(): void {
+		const snapshot = this.messageQueueService.messages.map((message) => ({
+			...message,
+			images: message.images ? [...message.images] : undefined,
+		}))
+		this.queuedMessagesWrite = this.queuedMessagesWrite
+			.then(() => saveQueuedMessages(this.globalStoragePath, this.taskId, snapshot))
+			.catch((error) => {
+				console.error(`[Task ${this.taskId}] Failed to save queued messages:`, error)
+			})
+	}
+
+	/** Waits for pending queue writes (used by tests and before the task is reopened). */
+	public flushQueuedMessages(): Promise<void> {
+		return this.queuedMessagesWrite
+	}
+	// kilocode_change end
 
 	public get tokenUsage(): TokenUsage | undefined {
 		if (this.tokenUsageSnapshot && this.tokenUsageSnapshotAt) {

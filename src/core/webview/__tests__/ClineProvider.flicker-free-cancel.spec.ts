@@ -392,6 +392,17 @@ describe("ClineProvider flicker-free cancel", () => {
 			})
 		})
 
+		it("reopens a stalled task with queued input so the input is delivered without a click", async () => {
+			mockTask1.isStalledWithoutPrompt = vi.fn().mockReturnValue(true)
+			Object.defineProperty(mockTask1, "queuedMessages", {
+				configurable: true,
+				get: () => [{ id: "q", timestamp: 1, text: "sent while hung" }],
+			})
+			const reopen = vi.spyOn(provider, "createTaskWithHistoryItem").mockResolvedValue(mockTask2)
+			await provider.postTaskActivity("task-1")
+			expect(reopen).toHaveBeenCalledWith(expect.objectContaining({ id: "task-1" }))
+		})
+
 		it("ignores a request for a task that is no longer current", async () => {
 			mockTask1.isStalledWithoutPrompt = vi.fn().mockReturnValue(true)
 			const reopen = vi.spyOn(provider, "createTaskWithHistoryItem")

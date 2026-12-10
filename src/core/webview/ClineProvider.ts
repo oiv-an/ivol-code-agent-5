@@ -123,6 +123,8 @@ import { webviewMessageHandler } from "./webviewMessageHandler"
 import type { ClineMessage, TodoItem } from "@roo-code/types"
 import { readApiMessages, saveApiMessages, saveTaskMessages } from "../task-persistence"
 import { readTaskMessages } from "../task-persistence/taskMessages"
+import { readQueuedMessages } from "../task-persistence/queuedMessages" // kilocode_change
+import type { QueuedMessage } from "@roo-code/types" // kilocode_change
 import { getNonce } from "./getNonce"
 import { getUri } from "./getUri"
 import { REQUESTY_BASE_URL } from "../../shared/utils/requesty"
@@ -1168,6 +1170,24 @@ export class ClineProvider
 		)
 		this.contextProxy.setRuntimeProviderSettings(restoredProfileName, apiConfiguration)
 		// kilocode_change end
+		// kilocode_change start: messages sent before a reload/hang are restored and delivered on resume.
+		let savedQueuedMessages: QueuedMessage[] | undefined
+		if (!isRehydratingCurrentTask) {
+			try {
+				savedQueuedMessages = await readQueuedMessages(
+					this.contextProxy.globalStorageUri.fsPath,
+					historyItem.id,
+				)
+				if (savedQueuedMessages.length > 0) {
+					this.log(`[createTaskWithHistoryItem] restored ${savedQueuedMessages.length} queued message(s)`)
+				}
+			} catch (error) {
+				this.log(
+					`[createTaskWithHistoryItem] failed to read queued messages: ${error instanceof Error ? error.message : String(error)}`,
+				)
+			}
+		}
+		// kilocode_change end
 
 		const task = new Task({
 			context: this.context, // kilocode_change
@@ -1189,8 +1209,8 @@ export class ClineProvider
 			enableBridge: BridgeOrchestrator.isEnabled(cloudUserInfo, taskSyncEnabled),
 			// Preserve the status from the history item to avoid overwriting it when the task saves messages
 			initialStatus: historyItem.status,
-			// kilocode_change: only the same task may inherit pending user input.
-			initialQueuedMessages: isRehydratingCurrentTask ? currentTask.queuedMessages : undefined,
+			// kilocode_change: only the same task may inherit pending user input; otherwise restore it from disk.
+			initialQueuedMessages: isRehydratingCurrentTask ? currentTask.queuedMessages : savedQueuedMessages,
 		})
 
 		if (isRehydratingCurrentTask) {
@@ -3657,6 +3677,12 @@ export class ClineProvider
 	public async postTaskActivity(taskId?: string): Promise<void> {
 		const task = this.getCurrentTask()
 		if (!task || (taskId && task.taskId !== taskId)) return
+		// A stalled task never reaches the question that delivers queued input: reopen it so it does.
+		if (task.isStalledWithoutPrompt() && (task.queuedMessages?.length ?? 0) > 0) {
+			this.log(`[postTaskActivity] stalled task ${task.taskId} has queued input; reopening to deliver it`)
+			await this.recoverStalledTask(task.taskId)
+			return
+		}
 		await this.postMessageToWebview({
 			type: "taskActivity",
 			taskActivity: {
