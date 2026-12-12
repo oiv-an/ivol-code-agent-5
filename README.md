@@ -1,18 +1,18 @@
 # IVOL Code Agent 5
 
-IVOL Code Agent 5 is an AI coding agent for VS Code and JetBrains IDEs, built on the open-source upstream **v5.16.2** codebase (Kilo Code legacy, which is derived from Roo Code and Cline). The latest VS Code release is **5.17.163**; the nine separate PhpStorm, IntelliJ IDEA, PyCharm and WebStorm packages remain at **5.17.136**.
+IVOL Code Agent 5 is an AI coding agent for VS Code and JetBrains IDEs, built on the open-source upstream **v5.16.2** codebase (Kilo Code legacy, which is derived from Roo Code and Cline). The latest VS Code release is **5.17.164**; the nine separate PhpStorm, IntelliJ IDEA, PyCharm and WebStorm packages remain at **5.17.136**.
 
 This is an independent, unofficial fork. It is not affiliated with or endorsed by the original upstream authors.
 
-**Current VS Code version: 5.17.163. JetBrains packages: 5.17.136.** The full per-version history is in [CHANGELOG.md](CHANGELOG.md). This README summarizes everything that differs from upstream 5.16.2.
+**Current VS Code version: 5.17.164. JetBrains packages: 5.17.136.** The full per-version history is in [CHANGELOG.md](CHANGELOG.md). This README summarizes everything that differs from upstream 5.16.2.
 
 ## Install
 
-**[Download VS Code 5.17.163](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.163)** — VSIX and SHA-256 checksums. [JetBrains packages 5.17.136](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.136) remain available without rebuilding. [Choose your exact IDE package](DOWNLOADS.md).
+**[Download VS Code 5.17.164](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.164)** — VSIX and SHA-256 checksums. [JetBrains packages 5.17.136](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.136) remain available without rebuilding. [Choose your exact IDE package](DOWNLOADS.md).
 
 | Editor        | Packages                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| VS Code       | [Marketplace](https://marketplace.visualstudio.com/items?itemName=ivol.ivol-code-agent-5), [Open VSX](https://open-vsx.org/extension/ivol/ivol-code-agent-5), or [VSIX](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.163/ivol-code-agent-5-5.17.163.vsix)                                                                                                                     |
+| VS Code       | [Marketplace](https://marketplace.visualstudio.com/items?itemName=ivol.ivol-code-agent-5), [Open VSX](https://open-vsx.org/extension/ivol/ivol-code-agent-5), or [VSIX](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.164/ivol-code-agent-5-5.17.164.vsix)                                                                                                                     |
 | PhpStorm      | [2026.2](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-phpstorm.zip)                                                                                                                                                                                                                                                                            |
 | IntelliJ IDEA | [2026.2](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-intellij-idea.zip), [2025.3](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-intellij-idea-2025.3.zip)                                                                                                                                |
 | PyCharm       | [2025.1](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-pycharm-2025.1.zip), [2026.1](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-pycharm-2026.1.zip), [2026.2](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.136/ivol-code-agent-5-5.17.136-pycharm-2026.2.zip)    |
@@ -97,6 +97,7 @@ Ordinary releases publish VS Code to both stores and GitHub Releases with update
 - A dedicated **IVOL settings** section brings together task memory, storage, Telegram, personal browser, web search and model presets.
 - **Built-in VS Code chat switch:** one checkbox in IVOL settings disables the editor's own AI chat (Copilot Chat panel and title bar button) in all VS Code windows and projects; unchecking restores the VS Code default.
 - **Global rules:** open one shared instruction file directly from IVOL settings, with its full path displayed. Ask the agent from any project to add rules for all projects on the same extension host. Saved edits apply to subsequent requests while the rule is enabled; existing project rules and settings are not migrated automatically.
+- File links in agent replies open images, video, audio, PDFs, office documents and archives in the system's default app; source code links open in the editor at the referenced line (VS Code 5.17.164).
 - Dollar amounts in replies (for example "$1000 … $440") are shown as plain text; only `$$…$$` blocks render as math formulas.
 
 ### Task history and checkpoints
