@@ -1,9 +1,12 @@
 import * as vscode from "vscode"
 
-import { openFile } from "../open-file"
+import { openFile, shouldOpenWithSystemApp } from "../open-file"
 
 // Mock vscode module
 vi.mock("vscode", () => ({
+	env: {
+		openExternal: vi.fn(),
+	},
 	Uri: {
 		file: vi.fn((path: string) => ({ fsPath: path })),
 	},
@@ -214,6 +217,81 @@ describe("openFile", () => {
 			expect(vscode.workspace.openTextDocument).not.toHaveBeenCalled()
 		})
 	})
+
+	// kilocode_change start
+	describe("system application for media and binary files", () => {
+		const fileStat = { type: 1, ctime: 0, mtime: 0, size: 10 }
+
+		it("classifies media/documents as system-app files and source code as editor files", () => {
+			for (const p of ["/a/photo.PNG", "/a/clip.mp4", "/a/song.mp3", "/a/doc.pdf", "/a/x.docx", "/a/b.zip"]) {
+				expect(shouldOpenWithSystemApp(p)).toBe(true)
+			}
+			for (const p of [
+				"/a/app.ts",
+				"/a/view.tsx",
+				"/a/icon.svg",
+				"/a/index.php",
+				"/a/README.md",
+				"/a/Makefile",
+			]) {
+				expect(shouldOpenWithSystemApp(p)).toBe(false)
+			}
+		})
+
+		it("opens an image with the default system application", async () => {
+			vi.mocked(vscode.workspace.fs.stat).mockResolvedValue(fileStat as any)
+			vi.mocked(vscode.env.openExternal).mockResolvedValue(true)
+
+			await openFile("/project/images/photo.png", { line: 3 })
+
+			expect(vscode.env.openExternal).toHaveBeenCalledWith(
+				expect.objectContaining({ fsPath: "/project/images/photo.png" }),
+			)
+			expect(vscode.workspace.openTextDocument).not.toHaveBeenCalled()
+			expect(vscode.window.showErrorMessage).not.toHaveBeenCalled()
+		})
+
+		it("keeps source files in the editor and selects the requested line", async () => {
+			vi.mocked(vscode.workspace.fs.stat).mockResolvedValue(fileStat as any)
+			vi.mocked(vscode.workspace.openTextDocument).mockResolvedValue({} as any)
+			vi.mocked(vscode.window.showTextDocument).mockResolvedValue({} as any)
+
+			await openFile("/project/src/app.ts", { line: 42 })
+
+			expect(vscode.env.openExternal).not.toHaveBeenCalled()
+			expect(vscode.window.showTextDocument).toHaveBeenCalledWith(
+				{},
+				expect.objectContaining({ selection: expect.objectContaining({ start: { line: 41, character: 0 } }) }),
+			)
+		})
+
+		it("falls back to the system application when the editor rejects an unknown binary file", async () => {
+			vi.mocked(vscode.workspace.fs.stat).mockResolvedValue(fileStat as any)
+			vi.mocked(vscode.workspace.openTextDocument).mockRejectedValue(
+				new Error(
+					"cannot open file:///project/data.bin. Detail: File seems to be binary and cannot be opened as text",
+				),
+			)
+			vi.mocked(vscode.env.openExternal).mockResolvedValue(true)
+
+			await openFile("/project/data.bin")
+
+			expect(vscode.env.openExternal).toHaveBeenCalledWith(
+				expect.objectContaining({ fsPath: "/project/data.bin" }),
+			)
+			expect(vscode.window.showErrorMessage).not.toHaveBeenCalled()
+		})
+
+		it("reports an error when the system cannot open the file", async () => {
+			vi.mocked(vscode.workspace.fs.stat).mockResolvedValue(fileStat as any)
+			vi.mocked(vscode.env.openExternal).mockResolvedValue(false)
+
+			await openFile("/project/video.mov")
+
+			expect(vscode.window.showErrorMessage).toHaveBeenCalledWith("errors.could_not_open_file")
+		})
+	})
+	// kilocode_change end
 
 	describe("file creation", () => {
 		it("should create new files when create option is true", async () => {

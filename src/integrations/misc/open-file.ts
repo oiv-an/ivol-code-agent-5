@@ -10,6 +10,109 @@ interface OpenFileOptions {
 	line?: number
 }
 
+// kilocode_change start
+// Media, office documents, archives and other binary formats cannot be shown as text documents.
+// They are handed to the operating system's default application instead.
+const SYSTEM_APP_EXTENSIONS = new Set([
+	// images (svg stays in the editor: it is text/source)
+	"png",
+	"jpg",
+	"jpeg",
+	"gif",
+	"bmp",
+	"webp",
+	"tif",
+	"tiff",
+	"ico",
+	"icns",
+	"heic",
+	"heif",
+	"avif",
+	"psd",
+	"raw",
+	"cr2",
+	"nef",
+	"dng",
+	// video
+	"mp4",
+	"m4v",
+	"mov",
+	"avi",
+	"mkv",
+	"webm",
+	"wmv",
+	"flv",
+	"mpg",
+	"mpeg",
+	"3gp",
+	// audio
+	"mp3",
+	"wav",
+	"ogg",
+	"oga",
+	"opus",
+	"flac",
+	"aac",
+	"m4a",
+	"wma",
+	"aiff",
+	"aif",
+	"mid",
+	"midi",
+	// documents
+	"pdf",
+	"doc",
+	"docx",
+	"xls",
+	"xlsx",
+	"ppt",
+	"pptx",
+	"odt",
+	"ods",
+	"odp",
+	"rtf",
+	"pages",
+	"numbers",
+	"key",
+	"epub",
+	// archives and disk images
+	"zip",
+	"rar",
+	"7z",
+	"tar",
+	"gz",
+	"tgz",
+	"bz2",
+	"xz",
+	"dmg",
+	"iso",
+	"pkg",
+	// fonts
+	"ttf",
+	"otf",
+	"woff",
+	"woff2",
+])
+
+// ".ts" (TypeScript vs MPEG transport stream) is deliberately absent: source code wins.
+export function shouldOpenWithSystemApp(filePath: string): boolean {
+	const ext = path.extname(filePath).slice(1).toLowerCase()
+	return ext.length > 0 && SYSTEM_APP_EXTENSIONS.has(ext)
+}
+
+function isBinaryOpenError(error: unknown): boolean {
+	const message = error instanceof Error ? error.message : String(error)
+	return /binary/i.test(message)
+}
+
+async function openWithSystemApp(uri: vscode.Uri): Promise<void> {
+	const opened = await vscode.env.openExternal(uri)
+	if (!opened) {
+		throw new Error(`The system could not open ${uri.fsPath}`)
+	}
+}
+// kilocode_change end
+
 export async function openFile(filePath: string, options: OpenFileOptions = {}) {
 	try {
 		// Store the original path for error messages before any modifications
@@ -82,6 +185,12 @@ export async function openFile(filePath: string, options: OpenFileOptions = {}) 
 				return // Done for directories
 			}
 			uriToProcess = successfulUri // It's an existing file
+			// kilocode_change start
+			if (shouldOpenWithSystemApp(uriToProcess.fsPath)) {
+				await openWithSystemApp(uriToProcess)
+				return
+			}
+			// kilocode_change end
 		} else {
 			// Path was not found in any attempted locations. Consider creation.
 			if (
@@ -134,7 +243,19 @@ export async function openFile(filePath: string, options: OpenFileOptions = {}) 
 			}
 		} catch {} // not essential, sometimes tab operations fail
 
-		const document = await vscode.workspace.openTextDocument(uriToProcess)
+		// kilocode_change start
+		let document: vscode.TextDocument
+		try {
+			document = await vscode.workspace.openTextDocument(uriToProcess)
+		} catch (openError) {
+			// Unknown binary formats: VS Code refuses them as text, let the OS pick an app.
+			if (isBinaryOpenError(openError)) {
+				await openWithSystemApp(uriToProcess)
+				return
+			}
+			throw openError
+		}
+		// kilocode_change end
 		const selection =
 			options.line !== undefined
 				? new vscode.Selection(Math.max(options.line - 1, 0), 0, Math.max(options.line - 1, 0), 0)

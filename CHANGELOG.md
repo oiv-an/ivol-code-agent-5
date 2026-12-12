@@ -1,5 +1,9 @@
 # IVOL Code Agent 5
 
+## 5.17.164
+
+- File links in agent answers now open images, video, audio, PDFs, office documents and archives in the system's default app instead of failing in the text editor. Source code links still open in the editor at the referenced line.
+
 ## 5.17.163
 
 - Stopping a task or rolling the chat back no longer brings back the "CURRENT_TASK.md was not updated … Retry update" question every time the task is reopened. A cancelled context update is now really cancelled.
