@@ -55,6 +55,21 @@ describe("MessageManager", () => {
 			expect(apiCall[1].ts).toBe(200)
 		})
 
+		// kilocode_change start
+		it("discards a pending CURRENT_TASK.md update intent after a rewind", async () => {
+			mockTask.clineMessages = [
+				{ ts: 100, say: "user", text: "First" },
+				{ ts: 200, say: "user", text: "Second" },
+			]
+			mockTask.apiConversationHistory = [{ ts: 100, role: "user", content: [{ type: "text", text: "First" }] }]
+			mockTask.discardOrdinaryContextPreparation = vi.fn()
+
+			await manager.rewindToTimestamp(200)
+
+			expect(mockTask.discardOrdinaryContextPreparation).toHaveBeenCalledOnce()
+		})
+		// kilocode_change end
+
 		it("should keep target message when includeTargetMessage is true", async () => {
 			mockTask.clineMessages = [
 				{ ts: 100, say: "user", text: "First" },

@@ -3648,6 +3648,15 @@ export class ClineProvider
 			console.error("Failed to abort task")
 		})
 
+		// kilocode_change start: Stop is the user's answer to a pending CURRENT_TASK.md update.
+		// Without this the saved intent is restored on every reopen and asks "Retry update" again.
+		try {
+			await task.discardOrdinaryContextPreparation()
+		} catch (error) {
+			this.log(`[cancelTask] could not discard pending context preparation: ${error}`)
+		}
+		// kilocode_change end
+
 		// Defensive safeguard: if current instance already changed, skip rehydrate
 		const current = this.getCurrentTask()
 		if (current && current.instanceId !== originalInstanceId) {

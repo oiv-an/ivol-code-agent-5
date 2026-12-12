@@ -82,6 +82,11 @@ export class MessageManager {
 
 		// Step 3: Truncate and clean API history (combined with cleanup for efficiency)
 		await this.truncateApiHistoryWithCleanup(cutoffTs, removedIds, skipCleanup)
+
+		// kilocode_change start: a rewound chat predates any pending CURRENT_TASK.md update,
+		// so its saved intent must not resurface as "Retry update" after the rewind.
+		await this.task.discardOrdinaryContextPreparation?.()
+		// kilocode_change end
 	}
 
 	/**

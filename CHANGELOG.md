@@ -1,5 +1,9 @@
 # IVOL Code Agent 5
 
+## 5.17.163
+
+- Stopping a task or rolling the chat back no longer brings back the "CURRENT_TASK.md was not updated … Retry update" question every time the task is reopened. A cancelled context update is now really cancelled.
+
 ## 5.17.162
 
 - When a response runs out of output tokens (for example while writing a huge file in one go), the same request is no longer repeated at full cost. The model is told to continue in smaller steps: small edits instead of rewriting whole files, and big new files in parts. If it hits the limit again, the task stops with a Retry button. The system prompt also asks models not to write files over ~300 lines in one call.
