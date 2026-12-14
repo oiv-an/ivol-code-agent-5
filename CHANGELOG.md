@@ -1,5 +1,9 @@
 # IVOL Code Agent 5
 
+## 5.17.166
+
+- Editing an earlier message and confirming the checkpoint restore no longer brings back the original text: the edited message is now sent after the task is restored instead of being lost.
+
 ## 5.17.165
 
 - The "Ultra" reasoning level is no longer offered; "Max" is the strongest level. Chats that had Ultra saved now use Max.

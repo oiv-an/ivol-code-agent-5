@@ -1265,9 +1265,23 @@ export class ClineProvider
 
 			this.log(`[createTaskWithHistoryItem] Processing pending edit after checkpoint restoration`)
 
-			// Process the pending edit after a short delay to ensure the task is fully initialized
-			setTimeout(async () => {
+			// kilocode_change start: a fixed delay raced with resumeTaskFromHistory, which reloads the
+			// saved chat (restoring the original text) and resets askResponse (dropping the edit).
+			// Apply the edit only once the rehydrated task is waiting at its resume question.
+			void (async () => {
 				try {
+					await pWaitFor(
+						() => {
+							const ask = task.getRemotePendingAsk()?.ask
+							return task.abort || ask === "resume_task" || ask === "resume_completed_task"
+						},
+						{ interval: 50, timeout: 60_000 },
+					)
+					if (task.abort) {
+						this.log(`[createTaskWithHistoryItem] Pending edit skipped: task was aborted`)
+						return
+					}
+					// kilocode_change end
 					// Find the message index in the restored state
 					const messageIndex = task.clineMessages.findIndex((msg) => msg.ts === pendingEdit.messageTs)
 
@@ -1286,7 +1300,7 @@ export class ClineProvider
 				} catch (error) {
 					this.log(`[createTaskWithHistoryItem] Error processing pending edit: ${error}`)
 				}
-			}, 100) // Small delay to ensure task is fully ready
+			})() // kilocode_change
 		}
 
 		return task
