@@ -278,24 +278,19 @@ describe("ReasoningEffortSelector", () => {
 	)
 
 	it.each(["openai", "openai-responses", "openai-native", "openai-codex"] as const)(
-		"enables and saves literal ultra for %s",
+		"does not offer ultra for %s, even when the catalog lists it",
 		async (apiProvider) => {
-			mount({ ...config, apiProvider, enableReasoningEffort: false })
-			await choose(effortLabel("ultra"))
-			expect(vscode.postMessage).toHaveBeenCalledWith(
-				expect.objectContaining({
-					apiConfiguration: expect.objectContaining({
-						apiProvider,
-						enableReasoningEffort: true,
-						reasoningEffort: "ultra",
-						...(["openai", "openai-responses"].includes(apiProvider)
-							? { openAiCustomModelInfo: expect.objectContaining({ reasoningEffort: "ultra" }) }
-							: {}),
-					}),
-				}),
-			)
+			mount({ ...config, apiProvider }, { ...info, supportsReasoningEffort: ["high", "max", "ultra"] })
+			fireEvent.click(screen.getByTestId("dropdown-trigger"))
+			await screen.findByText(effortLabel("max"), { selector: '[data-testid="dropdown-item"] *' })
+			expect(screen.queryByText(effortLabel("ultra"))).not.toBeInTheDocument()
 		},
 	)
+
+	it("shows a legacy saved ultra as max", () => {
+		mount({ ...config, reasoningEffort: "ultra", openAiCustomModelInfo: { ...info, reasoningEffort: "ultra" } })
+		expect(screen.getByTestId("dropdown-trigger")).toHaveTextContent(effortLabel("max"))
+	})
 
 	it("clears the custom model's effort when disabling it", async () => {
 		mount()

@@ -557,34 +557,37 @@ describe("OpenAiCompatibleResponsesHandler", () => {
 		expect(mockResponsesCreate.mock.calls[0][0].model).toBe("1-gpt-sol")
 	})
 
-	it.each(["max", "ultra"] as const)("sends literal %s reasoning effort in Responses requests", async (effort) => {
-		mockResponsesCreate.mockResolvedValue({
-			[Symbol.asyncIterator]: async function* () {
-				yield { type: "response.output_text.delta", delta: "ok" }
-				yield { type: "response.done", response: {} }
-			},
-		})
+	it.each(["max", "ultra"] as const)(
+		"sends max reasoning effort for saved %s in Responses requests",
+		async (effort) => {
+			mockResponsesCreate.mockResolvedValue({
+				[Symbol.asyncIterator]: async function* () {
+					yield { type: "response.output_text.delta", delta: "ok" }
+					yield { type: "response.done", response: {} }
+				},
+			})
 
-		const handler = new OpenAiCompatibleResponsesHandler({
-			openAiApiKey: "test-key",
-			openAiModelId: "gpt-5.6-sol",
-			openAiWebSearchEnabled: true,
-			openAiWebSearchModelId: "gpt-5.6-sol",
-			enableReasoningEffort: true,
-			reasoningEffort: effort,
-			openAiCustomModelInfo: {
-				contextWindow: 128_000,
-				maxTokens: 32_000,
-				supportsImages: true,
-				supportsPromptCache: true,
-			},
-		} satisfies ApiHandlerOptions)
+			const handler = new OpenAiCompatibleResponsesHandler({
+				openAiApiKey: "test-key",
+				openAiModelId: "gpt-5.6-sol",
+				openAiWebSearchEnabled: true,
+				openAiWebSearchModelId: "gpt-5.6-sol",
+				enableReasoningEffort: true,
+				reasoningEffort: effort,
+				openAiCustomModelInfo: {
+					contextWindow: 128_000,
+					maxTokens: 32_000,
+					supportsImages: true,
+					supportsPromptCache: true,
+				},
+			} satisfies ApiHandlerOptions)
 
-		for await (const _chunk of handler.createMessage(systemPrompt, messages)) {
-		}
+			for await (const _chunk of handler.createMessage(systemPrompt, messages)) {
+			}
 
-		expect(mockResponsesCreate.mock.calls[0][0].reasoning).toEqual({ summary: "auto", effort })
-	})
+			expect(mockResponsesCreate.mock.calls[0][0].reasoning).toEqual({ summary: "auto", effort: "max" })
+		},
+	)
 
 	it("does not inherit the primary model temperature for a GPT-5.6 search turn at maximum effort", async () => {
 		mockResponsesCreate.mockResolvedValue({

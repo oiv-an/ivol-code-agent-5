@@ -1305,7 +1305,7 @@ export class OpenAiNativeHandler extends BaseProvider implements SingleCompletio
 		const selected =
 			(this.options.reasoningEffort as ReasoningEffortExtended | "disable" | undefined) ??
 			model.info.reasoningEffort
-		if (selected === "max") return model.reasoningEffort
+		if (selected === "max" || selected === "ultra") return model.reasoningEffort // legacy "ultra" → max
 		return selected && selected !== "disable" ? selected : undefined
 		// kilocode_change end
 	}

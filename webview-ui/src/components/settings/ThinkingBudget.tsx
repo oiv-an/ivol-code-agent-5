@@ -88,13 +88,11 @@ export const ThinkingBudget = ({ apiConfiguration, setApiConfigurationField, mod
 				: (reasoningEfforts as readonly ReasoningEffortWithMinimal[])
 	// Expose one stable maximum preference for every
 	// effort-capable model; request builders resolve it to max/xhigh/high/etc.
-	const baseAvailableOptions: ReasoningEffortWithMinimal[] = declaredAvailableOptions.includes("max")
-		? [...declaredAvailableOptions]
-		: [...declaredAvailableOptions, "max"]
-	const allowsExplicitUltra = ["openai", "openai-responses", "openai-native", "openai-codex"].includes(
-		apiConfiguration.apiProvider ?? "",
+	// "ultra" is no longer offered; "max" is the strongest selectable level.
+	const baseAvailableOptions: ReasoningEffortWithMinimal[] = declaredAvailableOptions.filter(
+		(option) => option !== "ultra",
 	)
-	if (allowsExplicitUltra && !baseAvailableOptions.includes("ultra")) baseAvailableOptions.push("ultra")
+	if (!baseAvailableOptions.includes("max")) baseAvailableOptions.push("max")
 	// kilocode_change end
 
 	// "disable" turns off reasoning entirely; "none" is a valid reasoning level.
@@ -117,7 +115,8 @@ export const ThinkingBudget = ({ apiConfiguration, setApiConfigurationField, mod
 		? modelDefaultReasoningEffort || "medium"
 		: "disable"
 	// Current reasoning effort from settings, or fall back to default
-	const storedReasoningEffort = apiConfiguration.reasoningEffort as ReasoningEffortOption | undefined
+	const rawStoredReasoningEffort = apiConfiguration.reasoningEffort as ReasoningEffortOption | undefined
+	const storedReasoningEffort = rawStoredReasoningEffort === "ultra" ? "max" : rawStoredReasoningEffort // kilocode_change
 	const currentReasoningEffort: ReasoningEffortOption = storedReasoningEffort || defaultReasoningEffort
 
 	// Set default reasoning effort when model supports it and no value is set

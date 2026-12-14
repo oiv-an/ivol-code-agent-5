@@ -90,9 +90,12 @@ export function getModelParams({
 	format,
 	modelId,
 	model,
-	settings,
+	settings: rawSettings,
 	defaultTemperature = 0,
 }: GetModelParamsOptions<Format>): ModelParams {
+	// kilocode_change: "ultra" is no longer offered; a legacy saved value is treated as "max".
+	const settings =
+		rawSettings.reasoningEffort === "ultra" ? { ...rawSettings, reasoningEffort: "max" as const } : rawSettings
 	const {
 		modelMaxTokens: customMaxTokens,
 		modelMaxThinkingTokens: customMaxThinkingTokens,
@@ -123,16 +126,9 @@ export function getModelParams({
 		requestedReasoningEffort === "max" &&
 		settings.enableReasoningEffort !== false &&
 		supportsOpenAiMaxReasoningEffort(modelId, model)
-	// Ultra is an explicit OpenAI-compatible wire value, never a max alias.
-	// Allow custom endpoints to validate it instead of silently downgrading it
-	// based on an older local model catalog.
-	const explicitUltraRequest =
-		format === "openai" && requestedReasoningEffort === "ultra" && settings.enableReasoningEffort === true
-	const requestReasoningModel: ModelInfo = explicitUltraRequest
-		? { ...model, supportsReasoningEffort: ["ultra"] }
-		: recognizedMaximumRequest
-			? { ...model, supportsReasoningEffort: ["max"] }
-			: model
+	const requestReasoningModel: ModelInfo = recognizedMaximumRequest
+		? { ...model, supportsReasoningEffort: ["max"] }
+		: model
 	// kilocode_change end
 
 	// kilocode_change start

@@ -1,5 +1,9 @@
 # IVOL Code Agent 5
 
+## 5.17.165
+
+- The "Ultra" reasoning level is no longer offered; "Max" is the strongest level. Chats that had Ultra saved now use Max.
+
 ## 5.17.164
 
 - File links in agent answers now open images, video, audio, PDFs, office documents and archives in the system's default app instead of failing in the text editor. Source code links still open in the editor at the referenced line.

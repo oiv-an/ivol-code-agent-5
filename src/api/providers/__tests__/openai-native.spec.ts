@@ -699,7 +699,7 @@ describe("OpenAiNativeHandler", () => {
 		})
 
 		// kilocode_change start: maximum preference fallback
-		it.each([true, false])("honors the explicit ultra enable switch: %s", (enabled) => {
+		it.each([true, false])("treats legacy ultra like max (enabled: %s)", (enabled) => {
 			const ultraHandler = new OpenAiNativeHandler({
 				...mockOptions,
 				apiModelId: "gpt-5.1-codex-max",
@@ -707,7 +707,7 @@ describe("OpenAiNativeHandler", () => {
 				enableReasoningEffort: enabled,
 			})
 			expect((ultraHandler as any).getReasoningEffort(ultraHandler.getModel())).toBe(
-				enabled ? "ultra" : undefined,
+				enabled ? "xhigh" : undefined,
 			)
 		})
 

@@ -343,7 +343,7 @@ function PendingSessionView({
 }
 
 // kilocode_change: same effort levels as the chat footer selector for custom OpenAI-compatible profiles
-const REASONING_LEVELS = ["disable", "low", "medium", "high", "xhigh", "max", "ultra"] as const
+const REASONING_LEVELS = ["disable", "low", "medium", "high", "xhigh", "max"] as const
 
 function NewAgentForm() {
 	const { t } = useTranslation("agentManager")

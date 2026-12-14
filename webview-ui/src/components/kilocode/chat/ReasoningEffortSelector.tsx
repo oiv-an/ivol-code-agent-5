@@ -42,11 +42,11 @@ export const ReasoningEffortSelector = ({
 	const required = isToggle
 		? !modelInfo?.supportsReasoningBinary && modelInfo?.requiredReasoningBudget
 		: modelInfo?.requiredReasoningEffort
-	const levels: Effort[] = Array.isArray(supports) ? [...supports] : [...reasoningEfforts]
+	// kilocode_change: "ultra" is no longer offered; "max" is the strongest selectable level
+	const levels: Effort[] = (Array.isArray(supports) ? [...supports] : [...reasoningEfforts]).filter(
+		(level) => level !== "ultra",
+	)
 	if (!levels.includes("max")) levels.push("max")
-	const allowsExplicitUltra =
-		isCustomOpenAi || ["openai-native", "openai-codex"].includes(apiConfiguration.apiProvider ?? "")
-	if (allowsExplicitUltra && !levels.includes("ultra")) levels.push("ultra")
 	if (!required && supports === true && !levels.includes("disable")) levels.unshift("disable")
 	const available = isToggle
 		? required
@@ -54,9 +54,10 @@ export const ReasoningEffortSelector = ({
 			: ["disable", "enabled"]
 		: levels.filter((level) => !required || level !== "disable")
 
-	const storedEffort =
+	const rawStoredEffort =
 		apiConfiguration.reasoningEffort ??
 		(isCustomOpenAi ? apiConfiguration.openAiCustomModelInfo?.reasoningEffort : undefined)
+	const storedEffort = rawStoredEffort === "ultra" ? "max" : rawStoredEffort // kilocode_change: legacy ultra shows as max
 	const defaultEffort = modelInfo?.reasoningEffort ?? (required ? "medium" : "disable")
 	const value = isToggle
 		? required ||
@@ -76,7 +77,7 @@ export const ReasoningEffortSelector = ({
 	const title = t(isToggle ? "settings:providers.useReasoning" : "settings:providers.reasoningEffort.label")
 
 	const onChange = (next: string) => {
-		if (!available.includes(next) || next === value) return
+		if (!available.includes(next) || (next === value && rawStoredEffort !== "ultra")) return // kilocode_change
 		const updated: ProviderSettings = { ...apiConfiguration, enableReasoningEffort: next !== "disable" }
 		if (isToggle && next === "enabled" && updated.reasoningEffort === "disable") {
 			// Binary-compatible request builders also honor this legacy sentinel.

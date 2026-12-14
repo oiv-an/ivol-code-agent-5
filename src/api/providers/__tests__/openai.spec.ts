@@ -720,24 +720,27 @@ describe("OpenAiHandler", () => {
 		})
 
 		// kilocode_change start: gate API-level max reasoning by the actual Chat Completions model
-		it.each(["max", "ultra"] as const)("includes literal %s effort in a non-streaming request", async (effort) => {
-			const reasoningHandler = new OpenAiHandler({
-				...mockOptions,
-				openAiModelId: "gpt-5.6-sol",
-				openAiStreamingEnabled: false,
-				enableReasoningEffort: true,
-				reasoningEffort: effort,
-				openAiCustomModelInfo: {
-					contextWindow: 128_000,
-					supportsPromptCache: false,
-				},
-			})
+		it.each(["max", "ultra"] as const)(
+			"sends max effort for saved %s in a non-streaming request",
+			async (effort) => {
+				const reasoningHandler = new OpenAiHandler({
+					...mockOptions,
+					openAiModelId: "gpt-5.6-sol",
+					openAiStreamingEnabled: false,
+					enableReasoningEffort: true,
+					reasoningEffort: effort,
+					openAiCustomModelInfo: {
+						contextWindow: 128_000,
+						supportsPromptCache: false,
+					},
+				})
 
-			for await (const _chunk of reasoningHandler.createMessage(systemPrompt, messages)) {
-			}
+				for await (const _chunk of reasoningHandler.createMessage(systemPrompt, messages)) {
+				}
 
-			expect(mockCreate.mock.calls[0][0].reasoning_effort).toBe(effort)
-		})
+				expect(mockCreate.mock.calls[0][0].reasoning_effort).toBe("max")
+			},
+		)
 
 		it("should fall back from max to xhigh for an unsupported streaming model", async () => {
 			const reasoningHandler = new OpenAiHandler({
