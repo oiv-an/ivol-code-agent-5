@@ -1,16 +1,18 @@
 # Download IVOL Code Agent 5
 
-**[Release 5.17.165](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.165)** is the latest release for VS Code and all nine JetBrains targets, with the VSIX, nine JetBrains ZIPs and [SHA256SUMS.txt](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.165/SHA256SUMS.txt). The "Ultra" reasoning level is no longer offered; "Max" is the strongest level and falls back to the strongest level a model supports. A previously saved Ultra is used as Max. Verification: 316 related tests passed, along with both type checks. Reload the VS Code window to activate the update.
+**[VS Code release 5.17.166](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.166)** is the latest VS Code release (VSIX and [SHA256SUMS.txt](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.166/SHA256SUMS.txt)): editing an earlier message with checkpoint restore now sends the edited text instead of bringing back the original one. Reload the VS Code window to activate the update.
+
+**[Release 5.17.165](https://github.com/oiv-an/ivol-code-agent-5/releases/tag/v5.17.165)** is the latest release for all nine JetBrains targets, with the VSIX, nine JetBrains ZIPs and [SHA256SUMS.txt](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.165/SHA256SUMS.txt). The "Ultra" reasoning level is no longer offered; "Max" is the strongest level and falls back to the strongest level a model supports. A previously saved Ultra is used as Max. Verification: 316 related tests passed, along with both type checks. Reload the VS Code window to activate the update.
 
 The JetBrains packages include every change since 5.17.136; see [CHANGELOG.md](CHANGELOG.md).
 
 ## Choose your IDE version
 
-Find the IDE version and build number in **Help → About**. Plugin versions (**5.17.165** for VS Code and JetBrains) are independent of IDE versions. SDK verification below means automated checks, not an interactive installation test.
+Find the IDE version and build number in **Help → About**. Plugin versions (**5.17.166** for VS Code, **5.17.165** for JetBrains) are independent of IDE versions. SDK verification below means automated checks, not an interactive installation test.
 
 | IDE                  | SDK used for compilation     | Declared compatibility                                       | Download                                                                                                                                       |
 | -------------------- | ---------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| VS Code              | VSIX package                 | See the VS Code engine requirement in the extension manifest | [VSIX](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.165/ivol-code-agent-5-5.17.165.vsix)                                |
+| VS Code              | VSIX package                 | See the VS Code engine requirement in the extension manifest | [VSIX](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.166/ivol-code-agent-5-5.17.166.vsix)                                |
 | PhpStorm 2026.2      | 2026.2.3, PS-262.10968.76    | 262–262.\*                                                   | [PhpStorm ZIP](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.165/ivol-code-agent-5-5.17.165-phpstorm.zip)                |
 | IntelliJ IDEA 2026.2 | 2026.2.2, IU-262.10315.125   | 262–262.\*                                                   | [IDEA 2026.2 ZIP](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.165/ivol-code-agent-5-5.17.165-intellij-idea.zip)        |
 | IntelliJ IDEA 2025.3 | 2025.3.6.1, IU-253.33813.55  | 253.33813.55–253.\*                                          | [IDEA 2025.3 ZIP](https://github.com/oiv-an/ivol-code-agent-5/releases/download/v5.17.165/ivol-code-agent-5-5.17.165-intellij-idea-2025.3.zip) |
