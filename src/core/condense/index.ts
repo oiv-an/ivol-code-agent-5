@@ -364,7 +364,10 @@ export async function summarizeConversation(
 	// providers/proxies bill base64 screenshots as text, tripling the request beyond the context window
 	// and returning an empty summary. Replace images, including those nested in tool results.
 	const requestMessages = appendSummaryRequest(
-		stripImagesForSummary(maybeRemoveImageBlocks(messagesToSummarize, handlerToUse)).map(({ role, content }) => ({
+		stripPlainReasoningForSummary(
+			stripImagesForSummary(maybeRemoveImageBlocks(messagesToSummarize, handlerToUse)),
+			handlerToUse.getModel().info?.preserveReasoning === true,
+		).map(({ role, content }) => ({
 			role,
 			content,
 		})),
@@ -690,6 +693,27 @@ export function stripImagesForSummary(messages: ApiMessage[]): ApiMessage[] {
 		})
 		return changed ? { ...message, content } : message
 	})
+}
+
+/**
+ * Ordinary requests never send plain-text reasoning back to the model (see
+ * Task.buildCleanConversationHistory), so the summary request must not either: old reasoning
+ * can be hundreds of thousands of characters and push the request past the context window.
+ * Encrypted reasoning, thinking blocks with signatures and all other blocks are kept.
+ */
+export function stripPlainReasoningForSummary(messages: ApiMessage[], preserveReasoning = false): ApiMessage[] {
+	if (preserveReasoning) return messages
+	const isPlainReasoning = (block: any): boolean =>
+		block?.type === "reasoning" && typeof block.encrypted_content !== "string"
+
+	return messages
+		.filter((message) => !((message as any).type === "reasoning" && !(message as any).encrypted_content))
+		.map((message) => {
+			if (message.role !== "assistant" || !Array.isArray(message.content)) return message
+			if (!message.content.some(isPlainReasoning)) return message
+			const content = message.content.filter((block: any) => !isPlainReasoning(block))
+			return { ...message, content: content.length > 0 ? content : "" }
+		})
 }
 // kilocode_change end
 

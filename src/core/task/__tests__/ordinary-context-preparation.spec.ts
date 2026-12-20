@@ -1,5 +1,5 @@
 // kilocode_change - new file
-import { OrdinaryContextPreparation } from "../kilocode/OrdinaryContextPreparation"
+import { OrdinaryContextPreparation, ORDINARY_CONTEXT_PREPARATION_PROMPT } from "../kilocode/OrdinaryContextPreparation"
 import { Task } from "../Task"
 import { summarizeConversation } from "../../condense"
 
@@ -123,6 +123,32 @@ describe("ordinary context preparation", () => {
 		)
 		expect(internal.ordinaryContextPreparation.phase).toBe("waiting")
 	})
+
+	it("sends the preparation prompt once after a rewind and collapses earlier copies", async () => {
+		const { task, boundary } = fixture()
+		const resumeText = `\n\nNew instructions for task continuation:\n<user_message>\n${ORDINARY_CONTEXT_PREPARATION_PROMPT}\n</user_message>`
+		task.apiConversationHistory = [
+			{ role: "user", content: "Original task" },
+			{ role: "user", content: [{ type: "text", text: resumeText }] },
+			{ role: "user", content: [{ type: "text", text: ORDINARY_CONTEXT_PREPARATION_PROMPT }] },
+			{ role: "assistant", content: [{ type: "text", text: "work" }] },
+			{ role: "user", content: [{ type: "text", text: resumeText }] },
+		] as any
+		await task.queueOrdinaryContextPreparation("manual")
+		await boundary(false)
+		expect((task as any).addToApiConversationHistory).not.toHaveBeenCalled()
+		const copies = JSON.stringify(task.apiConversationHistory).split("Context compaction is pending").length - 1
+		expect(copies).toBe(1)
+		expect((task.apiConversationHistory.at(-1)!.content as any)[0].text).toBe(resumeText)
+	})
+
+	it("adds the preparation prompt when the last user message does not carry it", async () => {
+		const { task, boundary } = fixture()
+		await task.queueOrdinaryContextPreparation("automatic")
+		await boundary(false)
+		expect((task as any).addToApiConversationHistory).toHaveBeenCalledOnce()
+	})
+
 	it.each(["automatic", "manual", "forced"] as const)(
 		"allows %s memory preparation without a second context ceiling",
 		async (trigger) => {

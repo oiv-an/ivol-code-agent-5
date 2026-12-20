@@ -1,5 +1,10 @@
 # IVOL Code Agent 5
 
+## 5.17.167
+
+- Rewinding a chat and retrying the CURRENT_TASK.md update no longer makes the request bigger each time: the preparation request is sent once and earlier copies are dropped.
+- Context compression no longer sends the model's old plain-text reasoning, so the compression request fits the same context window as ordinary requests.
+
 ## 5.17.166
 
 - Editing an earlier message and confirming the checkpoint restore no longer brings back the original text: the edited message is now sent after the task is restored instead of being lost.

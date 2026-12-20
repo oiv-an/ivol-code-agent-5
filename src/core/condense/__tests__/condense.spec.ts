@@ -11,7 +11,42 @@ import {
 	getMessagesSinceLastSummary,
 	getEffectiveApiHistory,
 	N_MESSAGES_TO_KEEP,
+	stripPlainReasoningForSummary,
 } from "../index"
+
+describe("stripPlainReasoningForSummary", () => {
+	const messages = [
+		{ role: "user", content: [{ type: "text", text: "task" }] },
+		{
+			role: "assistant",
+			content: [
+				{ type: "reasoning", text: "x".repeat(100_000) },
+				{ type: "text", text: "answer" },
+			],
+		},
+		{
+			role: "assistant",
+			content: [
+				{ type: "reasoning", encrypted_content: "enc", summary: [] },
+				{ type: "text", text: "kept" },
+			],
+		},
+		{ role: "assistant", content: [{ type: "reasoning", text: "only reasoning" }] },
+	] as unknown as ApiMessage[]
+
+	it("removes plain-text reasoning and keeps encrypted reasoning and other blocks", () => {
+		const result = stripPlainReasoningForSummary(messages)
+		expect(result[0]).toBe(messages[0])
+		expect(result[1].content).toEqual([{ type: "text", text: "answer" }])
+		expect(result[2]).toBe(messages[2])
+		expect(result[3].content).toBe("")
+		expect(JSON.stringify(result).length).toBeLessThan(1_000)
+	})
+
+	it("keeps reasoning for models that preserve it in ordinary requests", () => {
+		expect(stripPlainReasoningForSummary(messages, true)).toBe(messages)
+	})
+})
 
 // Create a mock ApiHandler for testing
 class MockApiHandler extends BaseProvider {

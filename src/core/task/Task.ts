@@ -2559,6 +2559,52 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		}
 	}
 
+	// kilocode_change start: keep exactly one preparation prompt in the request history.
+	/**
+	 * Returns true when the last user message already contains the preparation prompt
+	 * (resume "New instructions" or a feedback reply). Every other copy in earlier user
+	 * messages is replaced by a short marker, so repeated rewind + retry does not grow the request.
+	 * The caller saves the history afterwards.
+	 */
+	private collapseEarlierPreparationPrompts(): boolean {
+		const history = this.apiConversationHistory
+		let lastUserIndex = -1
+		for (let i = history.length - 1; i >= 0; i--) {
+			if (history[i].role === "user") {
+				lastUserIndex = i
+				break
+			}
+		}
+		const contains = (text: unknown) =>
+			typeof text === "string" && text.includes(ORDINARY_CONTEXT_PREPARATION_PROMPT)
+		const lastUser = lastUserIndex >= 0 ? history[lastUserIndex] : undefined
+		const alreadySent = lastUser
+			? typeof lastUser.content === "string"
+				? contains(lastUser.content)
+				: lastUser.content.some((block) => block.type === "text" && contains(block.text))
+			: false
+
+		const marker = "[Earlier CURRENT_TASK.md preparation request omitted; the current one follows later.]"
+		const replace = (text: string) => text.split(ORDINARY_CONTEXT_PREPARATION_PROMPT).join(marker)
+		for (let i = 0; i < history.length; i++) {
+			const message = history[i]
+			if (message.role !== "user" || i === lastUserIndex) continue
+			if (typeof message.content === "string") {
+				if (contains(message.content)) history[i] = { ...message, content: replace(message.content) }
+				continue
+			}
+			if (!message.content.some((block) => block.type === "text" && contains(block.text))) continue
+			history[i] = {
+				...message,
+				content: message.content.map((block) =>
+					block.type === "text" && contains(block.text) ? { ...block, text: replace(block.text) } : block,
+				),
+			}
+		}
+		return alreadySent
+	}
+	// kilocode_change end
+
 	private async ordinaryPreparationBoundary(): Promise<void> {
 		let preparation = this.ordinaryContextPreparation
 		if (!preparation) return
@@ -2640,10 +2686,17 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		if (preparation.phase === "queued") {
 			preparation.start(this.fileContextTracker.observeTaskDocumentWrites(this.cwd))
 			await this.notifyTaskDocumentPreparing(ORDINARY_CONTEXT_PREPARATION_PROMPT)
-			await this.addToApiConversationHistory({
-				role: "user",
-				content: [{ type: "text", text: ORDINARY_CONTEXT_PREPARATION_PROMPT }],
-			})
+			// kilocode_change start: a resume or feedback reply may already carry the prompt in the
+			// last user message; never send it twice. Earlier copies (left before a rewind point) are
+			// collapsed so every retry does not grow the request.
+			const promptAlreadySent = this.collapseEarlierPreparationPrompts()
+			if (!promptAlreadySent) {
+				await this.addToApiConversationHistory({
+					role: "user",
+					content: [{ type: "text", text: ORDINARY_CONTEXT_PREPARATION_PROMPT }],
+				})
+			}
+			// kilocode_change end
 			if (!(await this.saveApiConversationHistory())) {
 				preparation.fail("Could not save the preparation request")
 				throw new NonRetryableApiError("Could not save the preparation request; history was preserved")
