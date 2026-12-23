@@ -1,5 +1,9 @@
 # IVOL Code Agent 5
 
+## 5.17.168
+
+- Reading several large PNG images at once no longer makes the request too big to send: heavy PNGs are now sent as JPEG at the same resolution. Chats already stuck on such images can continue with Retry.
+
 ## 5.17.167
 
 - Rewinding a chat and retrying the CURRENT_TASK.md update no longer makes the request bigger each time: the preparation request is sent once and earlier copies are dropped.

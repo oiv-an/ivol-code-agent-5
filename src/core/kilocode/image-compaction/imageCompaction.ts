@@ -5,7 +5,9 @@
  * Providers reject requests whose images are too large (for example Anthropic's
  * 2000 px per-side limit for requests with many images), and old screenshots
  * keep costing context on every later request. This module:
- *  - caps every image in an outgoing request to REQUEST_IMAGE_MAX_SIDE, and
+ *  - caps every image in an outgoing request to REQUEST_IMAGE_MAX_SIDE and sends
+ *    heavy PNGs as JPEG at the same resolution, so that several of them do not
+ *    exceed the request body limit of the provider, and
  *  - shrinks images the model has already seen to HISTORY_IMAGE_MAX_SIDE JPEG.
  *
  * Only PNG and JPEG are decoded (pure JS, no native binaries). Other formats and
@@ -18,8 +20,8 @@ export const REQUEST_IMAGE_MAX_SIDE = 2000
 export const HISTORY_IMAGE_MAX_SIDE = 1024
 export const HISTORY_IMAGE_JPEG_QUALITY = 70
 const REQUEST_IMAGE_JPEG_QUALITY = 85
-// Already-small PNGs above this base64 size are still re-encoded as JPEG in history.
-const HISTORY_PNG_MAX_BASE64_CHARS = 400_000
+// PNGs above this base64 size are re-encoded as JPEG even when their dimensions already fit.
+const HEAVY_PNG_BASE64_CHARS = 400_000
 
 export interface ImageCompactionOptions {
 	maxSide: number
@@ -31,6 +33,7 @@ export interface ImageCompactionOptions {
 export const requestImageOptions: ImageCompactionOptions = {
 	maxSide: REQUEST_IMAGE_MAX_SIDE,
 	quality: REQUEST_IMAGE_JPEG_QUALITY,
+	reencodeLargePng: true,
 }
 
 export const historyImageOptions: ImageCompactionOptions = {
@@ -142,8 +145,7 @@ export function compactImageBase64(
 
 		const longest = Math.max(dims.width, dims.height)
 		const tooLarge = longest > options.maxSide
-		const heavyPng =
-			!!options.reencodeLargePng && type === "image/png" && data.length > HISTORY_PNG_MAX_BASE64_CHARS
+		const heavyPng = !!options.reencodeLargePng && type === "image/png" && data.length > HEAVY_PNG_BASE64_CHARS
 		if (!tooLarge && !heavyPng) return undefined
 
 		const decoded = decodeRgba(buffer, type)

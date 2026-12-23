@@ -39,6 +39,22 @@ describe("imageCompaction", () => {
 		expect(readImageDimensions(Buffer.from(result!.data, "base64"))).toEqual({ width: 2000, height: 250 })
 	})
 
+	it("re-encodes a heavy PNG of a new message as JPEG at the same resolution", () => {
+		const png = new PNG({ width: 640, height: 480 })
+		let seed = 1
+		for (let i = 0; i < png.data.length; i++) {
+			seed = (seed * 1103515245 + 12345) % 2147483648
+			png.data[i] = i % 4 === 3 ? 255 : (seed >> 16) & 0xff
+		}
+		const heavy = PNG.sync.write(png).toString("base64")
+		expect(heavy.length).toBeGreaterThan(400_000)
+
+		const result = compactImageBase64(heavy, "image/png", requestImageOptions)
+		expect(result?.mediaType).toBe("image/jpeg")
+		expect(result!.data.length).toBeLessThan(heavy.length)
+		expect(readImageDimensions(Buffer.from(result!.data, "base64"))).toEqual({ width: 640, height: 480 })
+	})
+
 	it("leaves images that already fit unchanged", () => {
 		expect(compactImageBase64(makeJpeg(800, 600), "image/jpeg", historyImageOptions)).toBeUndefined()
 		expect(compactImageBase64(makePng(100, 100), "image/png", requestImageOptions)).toBeUndefined()
